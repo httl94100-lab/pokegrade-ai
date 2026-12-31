@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#17443d">
-<title>PokéGrade 센터링 측정</title>
+<title>PokéGrade 센터링과 시세</title>
 <style>
 :root { --mat: #17443d; --mat-deep: #0f332d; --line: #2b6157; --ink: #f3f7f1; --soft: #b5cdc4; --yellow: #f5d64e; --label: #fbfcf8; --dark: #14302b; --red: #ff6b57; }
 * { box-sizing: border-box; margin: 0; }
@@ -20,7 +20,8 @@ h1 { font-size: 26px; line-height: 1.25; font-weight: 800; letter-spacing: -.02e
 .sides { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 22px; }
 .side h2 { font-size: 15px; margin-bottom: 6px; }
 .slot { width: 100%; aspect-ratio: 63 / 88; padding: 0; border-radius: 9px; background: var(--mat-deep); border: 2px dashed var(--yellow); color: var(--soft); font-weight: 500; font-size: 14px; overflow: hidden; }
-.slot canvas { width: 100%; height: 100%; display: block; }
+.slot { position: relative; }
+.slot canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 .slot.done { border: 0; }
 .pick { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 8px; }
 .pick .btn { background: var(--mat-deep); border: 1px solid var(--line); color: var(--ink); font-size: 14px; padding: 0 4px; }
@@ -33,12 +34,23 @@ h1 { font-size: 26px; line-height: 1.25; font-weight: 800; letter-spacing: -.02e
 .label th, .label td { padding: 6px 0; border-top: 1px solid #d5dfd8; }
 .label td.over { color: #b8301d; }
 .label p.note { font-size: 13px; color: #4b655e; margin-top: 10px; }
-.kream { margin-top: 24px; }
-.kream label { font-weight: 700; font-size: 15px; }
-.kream input { width: 100%; height: 48px; margin: 6px 0 8px; border-radius: 6px; border: 1px solid var(--line); background: var(--mat-deep); color: var(--ink); padding: 0 12px; }
-.kream input::placeholder { color: #8fb0a5; }
-button:disabled { cursor: default; }
-
+.price { margin-top: 28px; }
+.price h2 { font-size: 20px; margin-bottom: 8px; }
+.price label.field { display: block; font-size: 14px; color: var(--soft); margin-top: 12px; }
+.price input[type=text] { width: 100%; height: 48px; margin: 4px 0 8px; border-radius: 6px; border: 1px solid var(--line); background: var(--mat-deep); color: var(--ink); padding: 0 12px; }
+.price input::placeholder { color: #8fb0a5; }
+.plain { background: var(--mat-deep); border: 1px solid var(--line); color: var(--ink); width: 100%; }
+.plain:disabled { color: #8fb0a5; }
+#status { font-size: 14px; margin-top: 10px; min-height: 22px; }
+.site { background: var(--mat-deep); border: 1px solid var(--line); border-radius: 6px; padding: 12px; margin-top: 10px; }
+.site h3 { font-size: 16px; }
+.site .q { font-size: 13px; color: var(--soft); overflow-wrap: anywhere; }
+.site dl { display: grid; grid-template-columns: 1fr auto; margin-top: 8px; font-size: 14px; }
+.site dd { font-size: 18px; font-weight: 800; text-align: right; }
+.site .msg { font-size: 13px; color: var(--yellow); margin-top: 6px; }
+.site .acts { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 10px; }
+.site .acts .btn { background: var(--mat); font-size: 14px; color: var(--ink); min-height: 44px; }
+.site .acts input { position: absolute; width: 1px; height: 1px; opacity: 0; }
 .main { background: var(--yellow); color: var(--dark); width: 100%; }
 .main:disabled { background: var(--mat); color: var(--soft); }
 .fine { font-size: 13px; color: var(--soft); margin-top: 20px; }
@@ -59,7 +71,7 @@ button:disabled { cursor: default; }
 </head>
 <body>
 <main id="home">
-  <h1>카드 센터링 측정</h1>
+  <h1>카드 센터링과 시세</h1>
   <p class="lead">카드를 바로 위에서 찍고 선을 맞추면 여백 비율을 계산합니다.</p>
 
   <div class="sides">
@@ -88,13 +100,19 @@ button:disabled { cursor: default; }
     <p class="note" id="note"></p>
   </section>
 
-  <section class="kream">
-    <label for="name">KREAM 시세 확인</label>
-    <input id="name" type="text" placeholder="카드 이름 (예: 켈리몬 AR)" autocomplete="off" enterkeyhint="search">
-    <a id="kream" class="btn main" target="_blank" rel="noopener">KREAM에서 시세 보기</a>
+  <section class="price">
+    <h2>카드 시세</h2>
+    <button id="scan" type="button" class="plain" disabled>앞면을 먼저 측정해 주세요</button>
+    <form id="find">
+      <label class="field" for="name">카드 이름과 번호</label>
+      <input id="name" type="text" maxlength="80" placeholder="예: 켈리몬 AR 088/076" autocomplete="off" enterkeyhint="search">
+      <button class="main" type="submit">시세 찾기</button>
+    </form>
+    <p id="status" role="status"></p>
+    <div id="sites"></div>
   </section>
 
-  <p class="fine">센터링만 측정합니다. 실제 등급은 모서리, 가장자리, 표면 상태에 따라 더 낮아질 수 있습니다. 테두리가 없는 카드는 측정할 수 없습니다. 사진은 휴대폰 밖으로 전송되지 않습니다.</p>
+  <p class="fine">센터링만 측정합니다. 실제 등급은 모서리, 가장자리, 표면 상태에 따라 더 낮아질 수 있습니다. 테두리가 없는 카드는 측정할 수 없습니다. 센터링은 휴대폰 안에서 계산하며, 카드 인식과 가격 읽기를 누를 때만 해당 사진이 Google Gemini로 전송됩니다.</p>
 </main>
 
 <div id="editor" role="dialog" aria-modal="true" aria-labelledby="edTitle" hidden>
@@ -425,6 +443,7 @@ $("next").addEventListener("click", () => {
   const { side, src, corners, flat, lines } = ed;
   data[side] = { src, corners, flat, lines };
   renderSlot(side); renderResult(); history.back();
+  if (side === "front") { $("scan").disabled = busy; $("scan").textContent = "앞면 사진으로 카드 인식"; }
 });
 addEventListener("resize", draw);
 
@@ -439,13 +458,76 @@ document.querySelectorAll(".side").forEach((sec) => {
   }));
   sec.querySelector(".slot").addEventListener("click", () => { if (data[side]) openEditor(side, data[side].src, data[side]); });
 });
-const setKream = () => {
-  const q = $("name").value.trim();
-  $("kream").href = q ? "https://kream.co.kr/search?keyword=" + encodeURIComponent(q) : "https://kream.co.kr/";
-};
-$("name").addEventListener("input", setKream);
-$("name").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.isComposing) $("kream").click(); });
-setKream();
+
+// ---------- 카드 인식과 시세 ----------
+let busy = false, run = 0;
+const money = (v, cur) => new Intl.NumberFormat("ko-KR", { style: "currency", currency: cur, maximumFractionDigits: cur === "USD" ? 2 : 0 }).format(v);
+const el = (tag, text, cls) => { const e = document.createElement(tag); if (text) e.textContent = text; if (cls) e.className = cls; return e; };
+
+async function api(path, body) {
+  let res, d;
+  try { res = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(90000) }); }
+  catch (e) { throw new Error(e.name === "TimeoutError" ? "응답이 너무 늦습니다. 다시 시도해 주세요." : "인터넷 연결을 확인해 주세요."); }
+  try { d = await res.json(); } catch { throw new Error(`서버 응답을 읽지 못했습니다 (${res.status}).`); }
+  if (!res.ok) throw new Error(d.error || `서버 오류 (${res.status})`);
+  return d;
+}
+
+async function find(body, doing) {
+  if (busy) return;
+  busy = true; run++; $("scan").disabled = true; $("find").querySelector("button").disabled = true;
+  $("status").textContent = doing; $("sites").replaceChildren();
+  try {
+    const d = await api("/api/lookup", body), c = d.card;
+    if (body.image) $("name").value = [c.name_ko || c.name_ja || c.name_en, c.rarity, c.number].filter(Boolean).join(" ");
+    $("status").textContent = body.image ? "인식한 이름과 번호가 카드와 같은지 확인해 주세요." : "";
+    $("sites").replaceChildren(...d.sources.map(siteBox));
+  } catch (e) { $("status").textContent = e.message; }
+  busy = false; $("scan").disabled = !data.front; $("find").querySelector("button").disabled = false;
+}
+
+function siteBox(s) {
+  const box = el("section", "", "site"), mine = run;
+  box.append(el("h3", s.label), el("p", s.query, "q"));
+  if (s.summary.raw || s.summary.psa10) {
+    const dl = el("dl"), kind = s.price_type === "sold" ? "체결가" : "판매 희망가";
+    for (const [n, v] of [["등급 없음", s.summary.raw], ["PSA 10", s.summary.psa10]]) if (v)
+      dl.append(el("dt", `${n} ${kind} ${v.count > 1 ? `중간값 (${v.count}건)` : "(1건)"}`), el("dd", money(v.median, s.currency)));
+    box.append(dl);
+  }
+  const msg = s.message || (s.status === "empty" ? "일치하는 상품이 없습니다." : "");
+  if (msg) box.append(el("p", msg, "msg"));
+  const acts = el("div", "", "acts"), a = el("a", "사이트 열기", "btn");
+  a.href = s.url; a.target = "_blank"; a.rel = "noopener";
+  const lab = el("label", "", "btn"), txt = el("span", "캡처로 가격 읽기"), inp = el("input");
+  inp.type = "file"; inp.accept = "image/*"; lab.append(txt, inp);
+  inp.addEventListener("change", async () => {
+    const file = inp.files[0]; inp.value = ""; if (!file) return;
+    txt.textContent = "읽는 중…"; inp.disabled = true;
+    let next;
+    try {
+      const c = await loadPhoto(file).catch(() => { throw new Error("이 이미지는 열 수 없습니다."); });
+      next = await api("/api/read-prices", { source: s.source, query: s.query, image: toJpeg(c, 1600) });
+      next.url = s.url;
+    } catch (e) { next = { ...s, message: e.message }; }
+    if (mine === run) box.replaceWith(siteBox(next));
+  });
+  acts.append(a, lab); box.append(acts);
+  return box;
+}
+
+function toJpeg(c, max) {
+  const k = Math.min(1, max / Math.max(c.width, c.height)), o = document.createElement("canvas");
+  o.width = Math.round(c.width * k); o.height = Math.round(c.height * k);
+  o.getContext("2d").drawImage(c, 0, 0, o.width, o.height);
+  return o.toDataURL("image/jpeg", .88).split(",")[1];
+}
+
+$("scan").addEventListener("click", () => find({ image: toJpeg(data.front.flat, 1056) }, "카드를 읽는 중입니다…"));
+$("find").addEventListener("submit", (e) => {
+  e.preventDefault(); const text = $("name").value.trim();
+  if (text) find({ text }, "검색어를 만드는 중입니다…"); else $("status").textContent = "카드 이름을 입력해 주세요.";
+});
 </script>
 </body>
 </html>
