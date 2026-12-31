@@ -1,353 +1,402 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>PokeGrade AI - PSA 사전 검수 & 시세 스캐너</title>
-<style>
-  :root {
-    --bg: #0f1117; --card-bg: #1a1d27; --border: #2a2f3d;
-    --primary: #3b82f6; --green: #10b981; --yellow: #f59e0b; --text: #f3f4f6; --muted: #9ca3af;
-  }
-  * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Pretendard", sans-serif; }
-  body { background: #000; color: var(--text); display: flex; justify-content: center; min-height: 100vh; }
-  .app-container { width: 100%; max-width: 430px; background: var(--bg); min-height: 100vh; display: flex; flex-direction: column; position: relative; padding-bottom: 60px; }
-
-  header { padding: 12px 18px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); background: rgba(15,17,23,0.95); z-index: 20; }
-  .logo { font-weight: 800; font-size: 17px; }
-  .logo span { color: var(--primary); }
-  .step-indicator { font-size: 12px; font-weight: 800; background: #1e293b; color: #60a5fa; padding: 4px 10px; border-radius: 20px; }
-
-  .screen { display: none; padding: 12px 18px; flex: 1; flex-direction: column; gap: 10px; }
-  .screen.active { display: flex; }
-
-  .one-line-guide { background: rgba(59, 130, 246, 0.12); border: 1px solid rgba(59, 130, 246, 0.35); border-radius: 10px; padding: 8px 12px; font-size: 11.5px; line-height: 1.4; color: #dbeafe; }
-  .one-line-guide strong { color: #60a5fa; }
-
-  .camera-viewport { position: relative; width: 100%; aspect-ratio: 3/3.6; background: #090b10; border-radius: 18px; overflow: hidden; border: 1px solid var(--border); display: flex; align-items: center; justify-content: center; cursor: pointer; }
-  video#camera-stream { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform 0.2s ease; }
-  video#camera-stream.zoom-2x { transform: scale(1.85); }
-  canvas#cap-canvas { display: none; }
-
-  .cam-tools { position: absolute; bottom: 12px; right: 12px; display: flex; gap: 6px; z-index: 15; }
-  .tool-chip { background: rgba(15, 17, 23, 0.85); border: 1px solid rgba(255,255,255,0.2); color: #fff; font-size: 11px; font-weight: 700; padding: 6px 10px; border-radius: 16px; cursor: pointer; }
-  .tool-chip.active { background: var(--primary); border-color: var(--primary); }
-
-  .overlay-mask { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 5; pointer-events: none; }
-  .scan-frame { width: 62%; aspect-ratio: 63/88; border-radius: 12px; position: relative; box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.58); border: 2px solid rgba(255, 255, 255, 0.45); transition: all 0.25s ease; }
-  .scan-frame.corner-mode { width: 68%; aspect-ratio: 1/1; border-radius: 18px; border-color: rgba(245, 158, 11, 0.6); }
-  .scan-frame.locked { border-color: var(--green); border-width: 3px; box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.68), 0 0 24px rgba(16, 185, 129, 0.7); }
-
-  .bracket { position: absolute; width: 20px; height: 20px; border-color: #60a5fa; border-style: solid; }
-  .scan-frame.locked .bracket { border-color: var(--green); }
-  .tl { top: -3px; left: -3px; border-width: 4px 0 0 4px; border-top-left-radius: 10px; }
-  .tr { top: -3px; right: -3px; border-width: 4px 4px 0 0; border-top-right-radius: 10px; }
-  .bl { bottom: -3px; left: -3px; border-width: 0 0 4px 4px; border-bottom-left-radius: 10px; }
-  .br { bottom: -3px; right: -3px; border-width: 0 4px 4px 0; border-bottom-right-radius: 10px; }
-
-  .corner-guide-svg { position: absolute; inset: 0; width: 100%; height: 100%; display: none; }
-  .scan-frame.corner-mode .corner-guide-svg { display: block; }
-
-  .status-pill { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); background: rgba(15, 17, 23, 0.9); border: 1px solid rgba(255,255,255,0.18); padding: 6px 12px; border-radius: 20px; font-size: 11.5px; font-weight: 700; white-space: nowrap; z-index: 10; display: flex; align-items: center; gap: 6px; }
-  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--primary); }
-  .dot.green { background: var(--green); box-shadow: 0 0 8px var(--green); }
-
-  .progress-wrap { background: var(--card-bg); border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; }
-  .progress-header { display: flex; justify-content: space-between; font-size: 11.5px; font-weight: 700; margin-bottom: 6px; }
-  .progress-bar-bg { width: 100%; height: 6px; background: #262b38; border-radius: 6px; overflow: hidden; margin-bottom: 8px; }
-  .progress-bar-fill { height: 100%; width: 10%; background: var(--primary); transition: width 0.3s ease; }
-  .mini-chips { display: flex; flex-wrap: wrap; gap: 4px; }
-  .m-chip { font-size: 10px; padding: 3px 6px; border-radius: 6px; background: #13161f; color: var(--muted); border: 1px solid var(--border); }
-  .m-chip.current { border-color: var(--primary); color: #fff; font-weight: 700; }
-  .m-chip.done { border-color: var(--green); color: var(--green); background: rgba(16,185,129,0.1); }
-
-  .controls { display: flex; gap: 8px; }
-  .btn { flex: 1; padding: 15px; border-radius: 14px; border: none; font-size: 14px; font-weight: 800; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px; }
-  .btn-primary { background: var(--primary); color: #fff; box-shadow: 0 4px 14px rgba(59,130,246,0.35); }
-  .btn-secondary { background: var(--card-bg); color: var(--text); border: 1px solid var(--border); flex: 0.45; font-size: 12.5px; }
-
-  .card-box { background: var(--card-bg); border: 1px solid var(--border); border-radius: 16px; padding: 16px; }
-  .grade-banner { display: flex; justify-content: space-between; align-items: center; background: linear-gradient(135deg, rgba(16,185,129,0.14), rgba(59,130,246,0.14)); border: 1px solid rgba(16,185,129,0.35); }
-  .grade-score { font-size: 23px; font-weight: 800; color: var(--green); }
-  .action-chip { background: var(--green); color: #052e16; font-size: 12px; font-weight: 800; padding: 6px 10px; border-radius: 8px; }
-  .price-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
-  .price-col { background: #13161f; padding: 12px; border-radius: 12px; border: 1px solid var(--border); }
-  .price-row { display: flex; justify-content: space-between; font-size: 12px; margin-top: 6px; }
-  .check-item { display: flex; justify-content: space-between; padding: 9px 0; border-bottom: 1px solid var(--border); font-size: 12.5px; }
-  .check-item:last-child { border-bottom: none; }
-  .status-ok { color: var(--green); font-weight: 700; }
-</style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>PokéGrade AI - 그레이딩 사전검수 & 시세</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body { background: #0f172a; color: #f8fafc; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    .guide-box { box-shadow: 0 0 0 9999px rgba(15, 23, 42, 0.65); }
+    @keyframes pulseRing { 0% { transform: scale(0.95); opacity: 0.9; } 100% { transform: scale(1.3); opacity: 0; } }
+    .focus-ring { animation: pulseRing 0.6s ease-out forwards; }
+  </style>
 </head>
-<body>
-<div class="app-container">
-  <header>
-    <div class="logo">PokeGrade <span>AI</span></div>
-    <div class="step-indicator" id="step-badge">1 / 10 · 앞면 정면</div>
+<body class="min-h-screen flex flex-col">
+
+  <!-- 헤더 -->
+  <header class="px-4 py-3 bg-slate-900/90 border-b border-slate-800 flex items-center justify-between sticky top-0 z-30">
+    <div class="flex items-center gap-2">
+      <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
+      <h1 class="font-bold text-base tracking-tight">PokéGrade <span class="text-amber-400">AI</span></h1>
+    </div>
+    <span id="stepBadge" class="text-xs font-semibold px-2.5 py-1 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30">
+      1 / 10 컷
+    </span>
   </header>
 
-  <div id="screen-scan" class="screen active">
-    <div class="one-line-guide">
-      💡 <strong>초점 팁:</strong> 폰을 카드에서 <strong>한 뼘(20cm) 띄운 뒤</strong> <strong>[2배 줌]</strong>으로 화면을 터치해 촬영하면 가장 선명합니다.
+  <!-- 메인 스캔 영역 -->
+  <main id="scanView" class="flex-1 flex flex-col items-center justify-between p-4 gap-3">
+    <div class="w-full max-w-md text-center">
+      <p id="stepTitle" class="text-sm font-bold text-white">1. 카드 앞면 전체 (정면)</p>
+      <p id="stepDesc" class="text-xs text-slate-400 mt-0.5">가이드 안에 카드를 맞추고 1.5초간 멈추면 자동 촬영됩니다</p>
     </div>
 
-    <div class="camera-viewport" onclick="refocusCamera()">
-      <video id="camera-stream" autoplay playsinline muted></video>
-      <canvas id="cap-canvas"></canvas>
+    <!-- 카메라 뷰파인더 (터치 시 초점 재설정) -->
+    <div id="cameraWrap" class="relative w-full max-w-md aspect-[3/4] bg-black rounded-2xl overflow-hidden border border-slate-700 shadow-2xl select-none">
+      <video id="video" autoplay playsinline muted class="w-full h-full object-cover"></video>
 
-      <div class="status-pill">
-        <span class="dot" id="status-dot"></span>
-        <span id="status-text">1/10: 앞면 전체를 테두리에 맞춰주세요</span>
-      </div>
-
-      <div class="overlay-mask">
-        <div class="scan-frame" id="scan-frame">
-          <div class="bracket tl"></div><div class="bracket tr"></div>
-          <div class="bracket bl"></div><div class="bracket br"></div>
-          <svg class="corner-guide-svg" viewBox="0 0 100 100" fill="none">
-            <path id="corner-path" d="M25 85 V35 C25 29 29 25 35 25 H85" stroke="#f59e0b" stroke-width="2.5" stroke-dasharray="4 3"/>
-          </svg>
+      <!-- 카드 가이드 프레임 -->
+      <div class="absolute inset-0 flex items-center justify-center pointer-events-none">
+        <div id="guideFrame" class="w-[74%] h-[78%] border-2 border-amber-400/80 rounded-xl guide-box transition-colors duration-200 flex flex-col justify-between p-2">
+          <div class="flex justify-between">
+            <span class="w-4 h-4 border-t-2 border-l-2 border-white"></span>
+            <span class="w-4 h-4 border-t-2 border-r-2 border-white"></span>
+          </div>
+          <div class="text-center">
+            <span id="autoStatusText" class="text-[11px] font-semibold bg-slate-900/80 text-amber-300 px-2.5 py-1 rounded-full">
+              화면 터치: 초점 재설정 · 정지 시 자동촬영
+            </span>
+          </div>
+          <div class="flex justify-between">
+            <span class="w-4 h-4 border-b-2 border-l-2 border-white"></span>
+            <span class="w-4 h-4 border-b-2 border-r-2 border-white"></span>
+          </div>
         </div>
       </div>
 
-      <div class="cam-tools" onclick="event.stopPropagation()">
-        <button class="tool-chip" id="zoom-btn" onclick="toggleZoom()">🔍 2배 줌 OFF</button>
-        <button class="tool-chip" onclick="refocusCamera()">🎯 초점 재설정</button>
+      <!-- 초점 표시 링 -->
+      <div id="focusRing" class="hidden absolute w-14 h-14 border-2 border-emerald-400 rounded-full pointer-events-none -translate-x-1/2 -translate-y-1/2"></div>
+
+      <!-- 자동촬영 게이지 바 -->
+      <div class="absolute bottom-0 left-0 right-0 h-1.5 bg-slate-800">
+        <div id="stabilityBar" class="h-full bg-emerald-400 w-0 transition-all duration-150"></div>
       </div>
     </div>
 
-    <div class="controls">
-      <button class="btn btn-secondary" onclick="prevStep()">⬅ 이전</button>
-      <button class="btn btn-primary" id="capture-btn" onclick="captureStep()">📸 촬영하기 (1/10)</button>
-    </div>
-
-    <div class="progress-wrap">
-      <div class="progress-header">
-        <span>전·후면 정면 + 양면 4모서리 정밀 스캔</span>
-        <span id="step-count" style="color:var(--primary);">1 / 10</span>
+    <!-- 하단 컨트롤 -->
+    <div class="w-full max-w-md flex flex-col gap-2.5">
+      <div class="flex items-center justify-between gap-2">
+        <button id="refocusBtn" type="button" class="flex-1 py-2.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-xs font-semibold text-slate-200 border border-slate-700">
+          🎯 초점 재설정
+        </button>
+        <button id="autoToggleBtn" type="button" class="flex-1 py-2.5 px-3 rounded-xl bg-emerald-600/20 text-emerald-300 border border-emerald-500/40 text-xs font-semibold">
+          ⚡ 자동촬영: ON
+        </button>
+        <button id="zoomBtn" type="button" class="py-2.5 px-3 rounded-xl bg-slate-800 text-xs font-semibold text-amber-300 border border-slate-700">
+          1.0x
+        </button>
       </div>
-      <div class="progress-bar-bg"><div class="progress-bar-fill" id="progress-fill"></div></div>
-      <div class="mini-chips" id="chip-list"></div>
-    </div>
-  </div>
 
-  <div id="screen-loading" class="screen" style="justify-content:center; align-items:center; text-align:center;">
-    <div style="font-size:48px; margin-bottom:12px;">🤖</div>
-    <h3>Gemini Vision AI가 10컷 정밀 분석 중...</h3>
-    <p style="font-size:13px; color:var(--muted); margin-top:6px;">크림(KREAM) · 스니커덩크(SNKRDUNK) 실시간 시세 조회 중</p>
-  </div>
-
-  <div id="screen-result" class="screen">
-    <div class="card-box" style="display:flex; gap:12px; align-items:center;">
-      <div style="font-size:32px;">🃏</div>
-      <div>
-        <h2 id="r-name" style="font-size:17px;">카드 분석 완료</h2>
-        <p id="r-sub" style="font-size:12px; color:var(--muted);">세트정보 · 카드번호</p>
+      <div class="flex items-center gap-2">
+        <button id="manualSnapBtn" type="button" class="flex-1 py-3.5 rounded-xl bg-amber-500 hover:bg-amber-400 active:scale-95 text-slate-950 font-bold text-sm shadow-lg">
+          📸 수동 촬영 (1/10)
+        </button>
+        <button id="analyzeNowBtn" type="button" class="hidden py-3.5 px-4 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-sm shadow-lg">
+          바로 분석 →
+        </button>
       </div>
     </div>
+  </main>
 
-    <div class="card-box grade-banner">
-      <div>
-        <div style="font-size:11px; color:var(--muted); font-weight:700;">초정밀 PSA 예상 등급</div>
-        <div class="grade-score" id="r-grade">PSA 10 유력</div>
-        <div id="r-prob" style="font-size:12px; color:#d1d5db; margin-top:2px;">10점 도달 확률 90%</div>
-      </div>
-      <div class="action-chip" id="r-badge">감정 추천</div>
+  <!-- 로딩 화면 -->
+  <section id="loadingView" class="hidden flex-1 flex flex-col items-center justify-center p-6 text-center gap-4">
+    <div class="w-12 h-12 border-4 border-amber-400 border-t-transparent rounded-full animate-spin"></div>
+    <div>
+      <h2 class="text-base font-bold text-white">Gemini Vision AI 정밀 분석 중...</h2>
+      <p class="text-xs text-slate-400 mt-1">센터링 비율 · 8개 모서리 백화 · 크림/스니커덩크 시세 조회</p>
     </div>
+  </section>
 
-    <div class="card-box">
-      <div style="font-size:13px; font-weight:700; color:var(--muted);">실시간 시세 비교 (싱글카드 vs PSA 10)</div>
-      <div class="price-grid">
-        <div class="price-col">
-          <div style="font-size:12px; font-weight:700;">🇰🇷 KREAM</div>
-          <div class="price-row"><span>싱글카드</span><strong id="r-kream-raw">-</strong></div>
-          <div class="price-row"><span>PSA 10</span><strong id="r-kream-psa" style="color:#60a5fa;">-</strong></div>
+  <!-- 결과 화면 -->
+  <section id="resultView" class="hidden flex-1 p-4 max-w-md mx-auto w-full flex flex-col gap-3 pb-10">
+    <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
+      <div class="flex items-center justify-between">
+        <span id="resBadge" class="text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300">감정 추천</span>
+        <span id="resCode" class="text-xs text-slate-400">SV5a 090/066</span>
+      </div>
+      <h2 id="resName" class="text-lg font-extrabold text-white mt-2">카드명</h2>
+      <p id="resSub" class="text-xs text-slate-400">확장팩 · 언어</p>
+
+      <div class="mt-4 p-3 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-between">
+        <div>
+          <p class="text-[11px] text-slate-400">AI 예상 등급</p>
+          <p id="resGrade" class="text-base font-extrabold text-amber-400">PSA 10 유력</p>
         </div>
-        <div class="price-col">
-          <div style="font-size:12px; font-weight:700;">🇯🇵 SNKRDUNK</div>
-          <div class="price-row"><span>싱글카드</span><strong id="r-snkr-raw">-</strong></div>
-          <div class="price-row"><span>PSA 10</span><strong id="r-snkr-psa" style="color:#60a5fa;">-</strong></div>
+        <div class="text-right">
+          <p class="text-[11px] text-slate-400">PSA 10 확률</p>
+          <p id="resProb" class="text-lg font-extrabold text-emerald-400">90%</p>
         </div>
       </div>
-      <div id="r-tip" style="margin-top:12px; padding:10px; background:#13161f; border-radius:10px; border-left:3px solid var(--green); font-size:12px; line-height:1.45;"></div>
     </div>
 
-    <div class="card-box">
-      <div style="font-size:13px; font-weight:700; color:var(--muted); margin-bottom:6px;">양면 8모서리 & 센터링 정밀 진단</div>
-      <div class="check-item"><span>전·후면 센터링 비율</span><span class="status-ok" id="r-center">-</span></div>
-      <div class="check-item"><span>앞면 4모서리 상태</span><span class="status-ok" id="r-fcorners">-</span></div>
-      <div class="check-item"><span>뒷면 4모서리 백화</span><span class="status-ok" id="r-bcorners">-</span></div>
-      <div class="check-item"><span>홀로그램 결 · 표면</span><span class="status-ok" id="r-surface">-</span></div>
+    <!-- 시세 비교 -->
+    <div class="grid grid-cols-2 gap-2.5">
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-3.5">
+        <p class="text-xs font-bold text-slate-300">🇰🇷 한국 KREAM</p>
+        <p class="text-[11px] text-slate-400 mt-2">싱글(A급): <span id="resKreamRaw" class="text-white font-semibold">-</span></p>
+        <p class="text-[11px] text-slate-400 mt-1">PSA 10: <span id="resKream10" class="text-amber-400 font-bold">-</span></p>
+      </div>
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-3.5">
+        <p class="text-xs font-bold text-slate-300">🇯🇵 일본 SNKRDUNK</p>
+        <p class="text-[11px] text-slate-400 mt-2">싱글(A급): <span id="resSnkrRaw" class="text-white font-semibold">-</span></p>
+        <p class="text-[11px] text-slate-400 mt-1">PSA 10: <span id="resSnkr10" class="text-amber-400 font-bold">-</span></p>
+      </div>
     </div>
 
-    <button class="btn btn-primary" onclick="resetScanner()">🔄 다른 카드 스캔하기</button>
-  </div>
-</div>
+    <!-- 세부 검수 항목 -->
+    <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 text-xs space-y-2">
+      <p class="font-bold text-sm text-white mb-1">🔍 세부 검수 리포트</p>
+      <div class="flex justify-between"><span class="text-slate-400">앞면 센터링</span><span id="resFrontCenter" class="font-semibold">-</span></div>
+      <div class="flex justify-between"><span class="text-slate-400">뒷면 센터링</span><span id="resBackCenter" class="font-semibold">-</span></div>
+      <div class="flex justify-between"><span class="text-slate-400">앞면 모서리</span><span id="resFrontCorner" class="font-semibold">-</span></div>
+      <div class="flex justify-between"><span class="text-slate-400">뒷면 모서리</span><span id="resBackCorner" class="font-semibold">-</span></div>
+      <div class="pt-2 border-t border-slate-800 text-slate-300" id="resSurface">-</div>
+    </div>
 
-<script>
-  const steps = [
-    { label: "앞면 정면", short: "앞정면", mode: "full", guide: "1/10: [앞면] 전체를 테두리에 맞춰주세요", path: "" },
-    { label: "뒷면 정면", short: "뒷정면", mode: "full", guide: "2/10: 카드를 뒤집어 [뒷면] 전체를 맞춰주세요", path: "" },
-    { label: "앞·좌상 모서리", short: "앞좌상", mode: "corner", guide: "3/10: [앞면 좌측 상단] 모서리를 확대해 맞추세요", path: "M25 85 V35 C25 29 29 25 35 25 H85" },
-    { label: "앞·우상 모서리", short: "앞우상", mode: "corner", guide: "4/10: [앞면 우측 상단] 모서리를 확대해 맞추세요", path: "M15 25 H65 C71 25 75 29 75 35 V85" },
-    { label: "앞·좌하 모서리", short: "앞좌하", mode: "corner", guide: "5/10: [앞면 좌측 하단] 모서리를 확대해 맞추세요", path: "M25 15 V65 C25 71 29 75 35 75 H85" },
-    { label: "앞·우하 모서리", short: "앞우하", mode: "corner", guide: "6/10: [앞면 우측 하단] 모서리를 확대해 맞추세요", path: "M15 75 H65 C71 75 75 71 75 65 V15" },
-    { label: "뒷·좌상 모서리", short: "뒷좌상", mode: "corner", guide: "7/10: [뒷면 좌측 상단] 모서리 백화를 확대해 찍으세요", path: "M25 85 V35 C25 29 29 25 35 25 H85" },
-    { label: "뒷·우상 모서리", short: "뒷우상", mode: "corner", guide: "8/10: [뒷면 우측 상단] 모서리 백화를 확대해 찍으세요", path: "M15 25 H65 C71 25 75 29 75 35 V85" },
-    { label: "뒷·좌하 모서리", short: "뒷좌하", mode: "corner", guide: "9/10: [뒷면 좌측 하단] 모서리 백화를 확대해 찍으세요", path: "M25 15 V65 C25 71 29 75 35 75 H85" },
-    { label: "뒷·우하 모서리", short: "뒷우하", mode: "corner", guide: "10/10: [뒷면 우측 하단] 모서리 백화를 확대해 찍으세요", path: "M15 75 H65 C71 75 75 71 75 65 V15" }
-  ];
+    <!-- 전문가 조언 -->
+    <div class="bg-amber-500/10 border border-amber-500/30 rounded-2xl p-4">
+      <p class="text-xs font-bold text-amber-300 mb-1">💡 리셀 · 감정 손익 코멘트</p>
+      <p id="resTip" class="text-xs text-slate-200 leading-relaxed">-</p>
+    </div>
 
-  let currentIdx = 0;
-  let isZoomed = false;
-  let videoTrack = null;
-  let capturedImages = [];
-  const video = document.getElementById('camera-stream');
-  const canvas = document.getElementById('cap-canvas');
+    <button onclick="location.reload()" class="w-full py-3.5 rounded-xl bg-slate-800 hover:bg-slate-700 font-bold text-sm text-white border border-slate-700">
+      🔄 다른 카드 새로 검수하기
+    </button>
+  </section>
 
-  async function initCamera() {
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 }, advanced: [{ focusMode: 'continuous' }] },
-        audio: false
-      });
-      video.srcObject = stream;
-      videoTrack = stream.getVideoTracks()[0];
-    } catch (e) {
-      document.getElementById('status-text').innerText = "카메라 권한을 허용해주세요";
-    }
-  }
+  <canvas id="captureCanvas" class="hidden"></canvas>
+  <canvas id="motionCanvas" width="64" height="64" class="hidden"></canvas>
 
-  async function refocusCamera() {
-    const dot = document.getElementById('status-dot');
-    dot.classList.add('green');
-    setTimeout(() => dot.classList.remove('green'), 400);
-    if (videoTrack && videoTrack.applyConstraints) {
+  <script>
+    const STEPS = [
+      { title: "1. 카드 앞면 전체 (정면)", desc: "가이드 안에 카드를 맞추고 1.5초간 멈추면 자동 촬영됩니다" },
+      { title: "2. 카드 뒷면 전체 (정면)", desc: "카드를 뒤집어 뒷면 전체를 프레임에 맞춰주세요" },
+      { title: "3. 앞면 좌측 상단 모서리", desc: "모서리를 가까이 대고 1.5초 멈추면 자동 촬영됩니다" },
+      { title: "4. 앞면 우측 상단 모서리", desc: "우측 상단 모서리를 비춰주세요" },
+      { title: "5. 앞면 좌측 하단 모서리", desc: "좌측 하단 모서리를 비춰주세요" },
+      { title: "6. 앞면 우측 하단 모서리", desc: "우측 하단 모서리를 비춰주세요" },
+      { title: "7. 뒷면 좌측 상단 모서리", desc: "뒷면 모서리 백화(하얀 까짐)를 확인합니다" },
+      { title: "8. 뒷면 우측 상단 모서리", desc: "뒷면 우측 상단 모서리를 비춰주세요" },
+      { title: "9. 뒷면 좌측 하단 모서리", desc: "뒷면 좌측 하단 모서리를 비춰주세요" },
+      { title: "10. 뒷면 우측 하단 모서리", desc: "마지막 컷! 촬영 후 자동으로 AI 분석이 시작됩니다" }
+    ];
+
+    let currentStep = 0;
+    let capturedImages = [];
+    let videoTrack = null;
+    let autoMode = true;
+    let zoomLevel = 1.0;
+    let prevFrameData = null;
+    let stableCount = 0;
+    let isCapturing = false;
+
+    const video = document.getElementById("video");
+    const captureCanvas = document.getElementById("captureCanvas");
+    const motionCanvas = document.getElementById("motionCanvas");
+    const mCtx = motionCanvas.getContext("2d", { willReadFrequently: true });
+
+    async function initCamera() {
       try {
-        await videoTrack.applyConstraints({ advanced: [{ focusMode: 'single-shot' }] });
-        setTimeout(() => videoTrack.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }), 300);
-      } catch (err) {}
-    }
-  }
-
-  function toggleZoom() {
-    isZoomed = !isZoomed;
-    const btn = document.getElementById('zoom-btn');
-    video.classList.toggle('zoom-2x', isZoomed);
-    btn.classList.toggle('active', isZoomed);
-    btn.innerText = isZoomed ? "🔍 2배 줌 ON" : "🔍 2배 줌 OFF";
-  }
-
-  function renderUI() {
-    const s = steps[currentIdx];
-    document.getElementById('step-badge').innerText = `${currentIdx + 1} / 10 · ${s.label}`;
-    document.getElementById('status-text').innerText = s.guide;
-    document.getElementById('capture-btn').innerText = `📸 촬영하기 (${currentIdx + 1}/10)`;
-    document.getElementById('step-count').innerText = `${currentIdx + 1} / 10`;
-    document.getElementById('progress-fill').style.width = `${((currentIdx + 1) / 10) * 100}%`;
-
-    const frame = document.getElementById('scan-frame');
-    if (s.mode === 'corner') {
-      frame.className = 'scan-frame corner-mode';
-      document.getElementById('corner-path').setAttribute('d', s.path);
-      if (!isZoomed) toggleZoom();
-    } else {
-      frame.className = 'scan-frame';
-      if (isZoomed) toggleZoom();
-    }
-
-    document.getElementById('chip-list').innerHTML = steps.map((st, idx) => {
-      let cls = 'm-chip' + (idx < currentIdx ? ' done' : (idx === currentIdx ? ' current' : ''));
-      return `<span class="${cls}">${idx + 1}.${st.short}</span>`;
-    }).join('');
-  }
-
-  function grabFrameBase64() {
-    if (video.readyState !== 4) return null;
-    const w = 960;
-    const h = Math.round(video.videoHeight * (960 / video.videoWidth)) || 1280;
-    canvas.width = w;
-    canvas.height = h;
-    const ctx = canvas.getContext('2d');
-    if (isZoomed) {
-      ctx.drawImage(video, w * 0.22, h * 0.22, w * 0.56, h * 0.56, 0, 0, w, h);
-    } else {
-      ctx.drawImage(video, 0, 0, w, h);
-    }
-    return canvas.toDataURL('image/jpeg', 0.82).split(',')[1];
-  }
-
-  function captureStep() {
-    const frame = document.getElementById('scan-frame');
-    const dot = document.getElementById('status-dot');
-    frame.classList.add('locked');
-    dot.classList.add('green');
-
-    const imgB64 = grabFrameBase64();
-    if (imgB64) capturedImages[currentIdx] = imgB64;
-
-    setTimeout(() => {
-      frame.classList.remove('locked');
-      dot.classList.remove('green');
-      if (currentIdx < steps.length - 1) {
-        currentIdx++;
-        renderUI();
-      } else {
-        submitToAI();
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: {
+            facingMode: { ideal: "environment" },
+            width: { ideal: 1920 },
+            height: { ideal: 1080 },
+            focusMode: { ideal: "continuous" }
+          },
+          audio: false
+        });
+        video.srcObject = stream;
+        videoTrack = stream.getVideoTracks()[0];
+        await applyContinuousFocus();
+        startAutoLoop();
+      } catch (err) {
+        alert("카메라 권한을 허용해 주세요: " + err.message);
       }
-    }, 250);
-  }
-
-  async function submitToAI() {
-    showScreen('screen-loading');
-    try {
-      const res = await fetch('/api/analyze', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ images: capturedImages })
-      });
-      const data = await res.json();
-      if (data.error) throw new Error(data.error);
-
-      document.getElementById('r-name').innerText = `${data.card_name} (${data.language})`;
-      document.getElementById('r-sub').innerText = `${data.set_name} · ${data.card_code}`;
-      document.getElementById('r-grade').innerText = data.predicted_grade;
-      document.getElementById('r-prob').innerText = `10점 도달 확률 ${data.psa10_prob}%`;
-      document.getElementById('r-badge').innerText = data.action_badge;
-      document.getElementById('r-kream-raw').innerText = data.kream_raw;
-      document.getElementById('r-kream-psa').innerText = data.kream_psa10;
-      document.getElementById('r-snkr-raw').innerText = data.snkr_raw;
-      document.getElementById('r-snkr-psa').innerText = data.snkr_psa10;
-      document.getElementById('r-tip').innerText = `💰 ${data.expert_tip}`;
-      document.getElementById('r-center').innerText = `${data.front_centering} / ${data.back_centering}`;
-      document.getElementById('r-fcorners').innerText = data.front_corners;
-      document.getElementById('r-bcorners').innerText = data.back_corners;
-      document.getElementById('r-surface').innerText = data.surface_comment;
-      showScreen('screen-result');
-    } catch (err) {
-      alert("분석 중 오류가 발생했습니다: " + err.message);
-      resetScanner();
     }
-  }
 
-  function prevStep() {
-    if (currentIdx > 0) { currentIdx--; renderUI(); }
-  }
+    async function applyContinuousFocus(x = 0.5, y = 0.5) {
+      if (!videoTrack) return;
+      try {
+        const caps = videoTrack.getCapabilities ? videoTrack.getCapabilities() : {};
+        const adv = [];
+        if (caps.focusMode && caps.focusMode.includes("continuous")) {
+          adv.push({ focusMode: "continuous" });
+        } else if (caps.focusMode && caps.focusMode.includes("single-shot")) {
+          adv.push({ focusMode: "single-shot" });
+        }
+        if (caps.pointsOfInterest) {
+          adv.push({ pointsOfInterest: [{ x, y }] });
+        }
+        if (adv.length > 0) {
+          await videoTrack.applyConstraints({ advanced: adv });
+        }
+      } catch (e) {
+        console.log("초점 제약 미지원 기기:", e);
+      }
+    }
 
-  function showScreen(id) {
-    document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
-    document.getElementById(id).classList.add('active');
-  }
+    function showFocusRing(clientX, clientY) {
+      const wrap = document.getElementById("cameraWrap");
+      const rect = wrap.getBoundingClientRect();
+      const ring = document.getElementById("focusRing");
+      ring.style.left = (clientX - rect.left) + "px";
+      ring.style.top = (clientY - rect.top) + "px";
+      ring.classList.remove("hidden", "focus-ring");
+      void ring.offsetWidth;
+      ring.classList.add("focus-ring");
+      setTimeout(() => ring.classList.add("hidden"), 650);
+    }
 
-  function resetScanner() {
-    currentIdx = 0;
-    capturedImages = [];
-    if (isZoomed) toggleZoom();
-    renderUI();
-    showScreen('screen-scan');
-  }
+    document.getElementById("cameraWrap").addEventListener("click", async (e) => {
+      const rect = e.currentTarget.getBoundingClientRect();
+      const nx = (e.clientX - rect.left) / rect.width;
+      const ny = (e.clientY - rect.top) / rect.height;
+      showFocusRing(e.clientX, e.clientY);
+      await applyContinuousFocus(nx, ny);
+    });
 
-  renderUI();
-  initCamera();
-</script>
+    document.getElementById("refocusBtn").addEventListener("click", async () => {
+      const wrap = document.getElementById("cameraWrap").getBoundingClientRect();
+      showFocusRing(wrap.left + wrap.width / 2, wrap.top + wrap.height / 2);
+      await applyContinuousFocus(0.5, 0.5);
+    });
+
+    document.getElementById("zoomBtn").addEventListener("click", async () => {
+      if (!videoTrack) return;
+      const caps = videoTrack.getCapabilities ? videoTrack.getCapabilities() : {};
+      if (!caps.zoom) {
+        alert("이 브라우저는 줌 제어를 지원하지 않습니다. 카드를 가까이 대주세요.");
+        return;
+      }
+      zoomLevel = zoomLevel === 1.0 ? Math.min(2.0, caps.zoom.max) : 1.0;
+      await videoTrack.applyConstraints({ advanced: [{ zoom: zoomLevel }] });
+      document.getElementById("zoomBtn").textContent = zoomLevel.toFixed(1) + "x";
+    });
+
+    document.getElementById("autoToggleBtn").addEventListener("click", (e) => {
+      autoMode = !autoMode;
+      stableCount = 0;
+      document.getElementById("stabilityBar").style.width = "0%";
+      e.target.textContent = autoMode ? "⚡ 자동촬영: ON" : "✋ 자동촬영: OFF";
+      e.target.className = autoMode
+        ? "flex-1 py-2.5 px-3 rounded-xl bg-emerald-600/20 text-emerald-300 border border-emerald-500/40 text-xs font-semibold"
+        : "flex-1 py-2.5 px-3 rounded-xl bg-slate-800 text-slate-400 border border-slate-700 text-xs font-semibold";
+    });
+
+    function startAutoLoop() {
+      setInterval(() => {
+        if (!autoMode || isCapturing || video.readyState < 2 || currentStep >= 10) return;
+
+        mCtx.drawImage(video, 0, 0, 64, 64);
+        const frame = mCtx.getImageData(0, 0, 64, 64).data;
+
+        if (prevFrameData) {
+          let diff = 0;
+          for (let i = 0; i < frame.length; i += 16) {
+            diff += Math.abs(frame[i] - prevFrameData[i]);
+          }
+          const avgDiff = diff / (frame.length / 16);
+
+          if (avgDiff < 6.5) {
+            stableCount++;
+            const pct = Math.min(100, (stableCount / 7) * 100);
+            document.getElementById("stabilityBar").style.width = pct + "%";
+            document.getElementById("guideFrame").style.borderColor = "#34d399";
+            if (stableCount >= 7) {
+              stableCount = 0;
+              document.getElementById("stabilityBar").style.width = "0%";
+              takePhoto();
+            }
+          } else {
+            stableCount = Math.max(0, stableCount - 2);
+            document.getElementById("stabilityBar").style.width = Math.min(100, (stableCount / 7) * 100) + "%";
+            document.getElementById("guideFrame").style.borderColor = "rgba(251, 191, 36, 0.8)";
+          }
+        }
+        prevFrameData = frame;
+      }, 220);
+    }
+
+    function takePhoto() {
+      if (isCapturing || currentStep >= 10) return;
+      isCapturing = true;
+
+      // 전송 용량 초과 방지를 위해 가로 900px 이하로 최적화 압축
+      const scale = Math.min(1, 900 / (video.videoWidth || 900));
+      captureCanvas.width = (video.videoWidth || 900) * scale;
+      captureCanvas.height = (video.videoHeight || 1200) * scale;
+      const ctx = captureCanvas.getContext("2d");
+      ctx.drawImage(video, 0, 0, captureCanvas.width, captureCanvas.height);
+
+      const dataUrl = captureCanvas.toDataURL("image/jpeg", 0.78);
+      const base64 = dataUrl.split(",")[1];
+      capturedImages.push(base64);
+
+      // 촬영 플래시 효과
+      const wrap = document.getElementById("cameraWrap");
+      wrap.style.opacity = "0.4";
+      setTimeout(() => (wrap.style.opacity = "1"), 120);
+
+      currentStep++;
+      if (currentStep >= 10) {
+        submitAnalysis();
+      } else {
+        updateStepUI();
+        setTimeout(() => { isCapturing = false; }, 900);
+      }
+    }
+
+    function updateStepUI() {
+      document.getElementById("stepBadge").textContent = `${currentStep + 1} / 10 컷`;
+      document.getElementById("stepTitle").textContent = STEPS[currentStep].title;
+      document.getElementById("stepDesc").textContent = STEPS[currentStep].desc;
+      document.getElementById("manualSnapBtn").textContent = `📸 수동 촬영 (${currentStep + 1}/10)`;
+      if (currentStep >= 2) {
+        document.getElementById("analyzeNowBtn").classList.remove("hidden");
+      }
+    }
+
+    document.getElementById("manualSnapBtn").addEventListener("click", takePhoto);
+    document.getElementById("analyzeNowBtn").addEventListener("click", submitAnalysis);
+
+    async function submitAnalysis() {
+      if (capturedImages.length === 0) return;
+      isCapturing = true;
+      document.getElementById("scanView").classList.add("hidden");
+      document.getElementById("loadingView").classList.remove("hidden");
+
+      try {
+        const res = await fetch("/api/analyze", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ images: capturedImages })
+        });
+        const data = await res.json();
+        if (!res.ok || data.error) {
+          throw new Error(data.error || "서버 응답 오류");
+        }
+        renderResult(data);
+      } catch (err) {
+        alert("분석 오류 상세: " + err.message);
+        location.reload();
+      }
+    }
+
+    function renderResult(d) {
+      document.getElementById("loadingView").classList.add("hidden");
+      document.getElementById("resultView").classList.remove("hidden");
+
+      document.getElementById("resBadge").textContent = d.action_badge || "검수 완료";
+      document.getElementById("resCode").textContent = d.card_code || "-";
+      document.getElementById("resName").textContent = d.card_name || "식별된 카드";
+      document.getElementById("resSub").textContent = `${d.set_name || "-"} · ${d.language || "-"}`;
+      document.getElementById("resGrade").textContent = d.predicted_grade || "-";
+      document.getElementById("resProb").textContent = (d.psa10_prob || 0) + "%";
+      document.getElementById("resKreamRaw").textContent = d.kream_raw || "-";
+      document.getElementById("resKream10").textContent = d.kream_psa10 || "-";
+      document.getElementById("resSnkrRaw").textContent = d.snkr_raw || "-";
+      document.getElementById("resSnkr10").textContent = d.snkr_psa10 || "-";
+      document.getElementById("resFrontCenter").textContent = d.front_centering || "-";
+      document.getElementById("resBackCenter").textContent = d.back_centering || "-";
+      document.getElementById("resFrontCorner").textContent = d.front_corners || "-";
+      document.getElementById("resBackCorner").textContent = d.back_corners || "-";
+      document.getElementById("resSurface").textContent = d.surface_comment || "-";
+      document.getElementById("resTip").textContent = d.expert_tip || "-";
+    }
+
+    initCamera();
+  </script>
 </body>
 </html>
