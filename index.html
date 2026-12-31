@@ -1,384 +1,452 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>PokéGrade AI - 그레이딩 사전검수 &amp; 손익</title>
-  <script src="https://cdn.tailwindcss.com"></script>
-  <style>
-    body { background: #0f172a; color: #f8fafc; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-    .hidden { display: none !important; }
-    .num { width: 100%; background: #020617; border: 1px solid #334155; border-radius: 10px; padding: 9px 10px; font-size: 16px; color: #fff; }
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#17443d">
+<title>PokéGrade 센터링 측정</title>
+<style>
+:root { --mat: #17443d; --mat-deep: #0f332d; --line: #2b6157; --ink: #f3f7f1; --soft: #b5cdc4; --yellow: #f5d64e; --label: #fbfcf8; --dark: #14302b; --red: #ff6b57; }
+* { box-sizing: border-box; margin: 0; }
+body { min-height: 100vh; color: var(--ink); font: 16px/1.55 "Noto Sans KR", "Apple SD Gothic Neo", system-ui, sans-serif; font-variant-numeric: tabular-nums; word-break: keep-all;
+  background: var(--mat) repeating-linear-gradient(0deg, var(--line) 0 1px, transparent 1px 32px); background-image: repeating-linear-gradient(0deg, var(--line) 0 1px, transparent 1px 32px), repeating-linear-gradient(90deg, var(--line) 0 1px, transparent 1px 32px); }
+button, input, .btn { font: inherit; }
+button, .btn { cursor: pointer; border: 0; border-radius: 6px; min-height: 48px; padding: 0 14px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
+button:focus-visible, a:focus-visible, input:focus-visible, .btn:focus-within { outline: 3px solid var(--yellow); outline-offset: 2px; }
+[hidden] { display: none !important; }
+main { max-width: 460px; margin: 0 auto; padding: 24px 16px 40px; }
+h1 { font-size: 26px; line-height: 1.25; font-weight: 800; letter-spacing: -.02em; }
+.lead { margin-top: 6px; color: var(--soft); font-size: 15px; }
+.sides { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 22px; }
+.side h2 { font-size: 15px; margin-bottom: 6px; }
+.slot { width: 100%; aspect-ratio: 63 / 88; padding: 0; border-radius: 9px; background: var(--mat-deep); border: 2px dashed var(--yellow); color: var(--soft); font-weight: 500; font-size: 14px; overflow: hidden; }
+.slot canvas { width: 100%; height: 100%; display: block; }
+.slot.done { border: 0; }
+.pick { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 8px; }
+.pick .btn { background: var(--mat-deep); border: 1px solid var(--line); color: var(--ink); font-size: 14px; padding: 0 4px; }
+.pick input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.label { background: var(--label); color: var(--dark); border-radius: 6px; padding: 16px; margin-top: 20px; }
+.label .verdict { font-size: 21px; font-weight: 800; line-height: 1.3; letter-spacing: -.01em; }
+.label table { width: 100%; border-collapse: collapse; margin-top: 12px; }
+.label th { text-align: left; font-weight: 500; font-size: 14px; color: #4b655e; }
+.label td { text-align: right; font-size: 20px; font-weight: 800; }
+.label th, .label td { padding: 6px 0; border-top: 1px solid #d5dfd8; }
+.label td.over { color: #b8301d; }
+.label p.note { font-size: 13px; color: #4b655e; margin-top: 10px; }
+.kream { margin-top: 24px; }
+.kream label { font-weight: 700; font-size: 15px; }
+.kream input { width: 100%; height: 48px; margin: 6px 0 8px; border-radius: 6px; border: 1px solid var(--line); background: var(--mat-deep); color: var(--ink); padding: 0 12px; }
+.kream input::placeholder { color: #8fb0a5; }
+button:disabled { cursor: default; }
+
+.main { background: var(--yellow); color: var(--dark); width: 100%; }
+.main:disabled { background: var(--mat); color: var(--soft); }
+.fine { font-size: 13px; color: var(--soft); margin-top: 20px; }
+.err { background: #5a1f17; border-radius: 6px; padding: 10px 12px; margin-top: 14px; font-size: 14px; }
+#editor { position: fixed; inset: 0; background: var(--mat-deep); display: flex; flex-direction: column; z-index: 5; }
+#editor header { padding: 12px 16px 8px; }
+#editor header h2 { font-size: 18px; line-height: 1.3; }
+#editor header p { font-size: 14px; color: var(--soft); }
+#stage { flex: 1; min-height: 0; position: relative; }
+#cv { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
+#editor footer { padding: 8px 16px 14px; display: grid; gap: 8px; }
+#live { text-align: center; font-size: 20px; font-weight: 800; min-height: 31px; }
+.nudge { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.nudge button { background: var(--mat); color: var(--ink); font-size: 18px; min-height: 44px; }
+.go { display: grid; grid-template-columns: 1fr 2fr; gap: 8px; }
+.go .back { background: transparent; border: 1px solid var(--line); color: var(--ink); }
+</style>
 </head>
-<body class="min-h-screen flex flex-col">
+<body>
+<main id="home">
+  <h1>카드 센터링 측정</h1>
+  <p class="lead">카드를 바로 위에서 찍고 선을 맞추면 여백 비율을 계산합니다.</p>
 
-  <!-- 헤더 -->
-  <header class="px-4 py-3.5 bg-slate-900 border-b border-slate-800 flex items-center justify-between sticky top-0 z-30">
-    <div class="flex items-center gap-2">
-      <span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
-      <h1 class="font-bold text-base tracking-tight">PokéGrade <span class="text-amber-400">AI</span></h1>
-    </div>
-    <span id="photoCountBadge" class="text-xs font-semibold px-2.5 py-1 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30">
-      0 / 10장 준비됨
-    </span>
-  </header>
-
-  <!-- 메인 입력 화면 -->
-  <main id="mainView" class="flex-1 p-4 max-w-md mx-auto w-full flex flex-col gap-4">
-
-    <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 space-y-2">
-      <p class="text-sm font-bold text-amber-400">📸 가장 선명하게 검수하는 방법</p>
-      <p class="text-xs text-slate-300 leading-relaxed">
-        웹 카메라 대신 <b>갤럭시 기본 카메라 앱(오토포커스·접사 지원)</b>을 직접 호출합니다. 최소 <b>2장(앞면·뒷면)</b>만 넣어도 즉시 판독되며, 모서리 접사를 추가할수록 정확도가 올라갑니다.
-      </p>
-    </div>
-
-    <!-- 촬영 / 불러오기 버튼 2종 -->
-    <div class="grid grid-cols-2 gap-3">
-      <!-- 1. 갤럭시 순정 카메라 앱 직접 실행 -->
-      <label class="cursor-pointer flex flex-col items-center justify-center gap-2 p-4 rounded-2xl bg-amber-500 hover:bg-amber-400 active:scale-95 text-slate-950 font-bold shadow-lg text-center transition">
-        <span class="text-2xl">📷</span>
-        <span class="text-sm">순정 카메라로 찍기</span>
-        <span class="text-[11px] font-medium opacity-80">오토포커스 · 1장씩 추가</span>
-        <input id="nativeCamInput" type="file" accept="image/*" capture="environment" class="hidden" />
-      </label>
-
-      <!-- 2. 갤러리에서 여러 장 한 번에 선택 -->
-      <label class="cursor-pointer flex flex-col items-center justify-center gap-2 p-4 rounded-2xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-white font-bold border border-slate-700 text-center transition">
-        <span class="text-2xl">🖼️</span>
-        <span class="text-sm">갤러리 다중 선택</span>
-        <span class="text-[11px] text-slate-400 font-normal">찍어둔 사진 최대 10장</span>
-        <input id="galleryInput" type="file" accept="image/*" multiple class="hidden" />
-      </label>
-    </div>
-
-    <!-- 촬영 가이드 체크리스트 -->
-    <div class="bg-slate-900 border border-slate-800 rounded-2xl p-3.5">
-      <div class="flex items-center justify-between mb-2">
-        <span class="text-xs font-bold text-slate-300">등록된 검수 사진 목록</span>
-        <button id="clearAllBtn" type="button" class="text-[11px] text-rose-400 hidden">전체 삭제</button>
+  <div class="sides">
+    <section class="side" data-side="front">
+      <h2>앞면</h2>
+      <button class="slot" type="button" disabled>사진을 넣어 주세요</button>
+      <div class="pick">
+        <label class="btn">촬영<input type="file" accept="image/*" capture="environment"></label>
+        <label class="btn">갤러리<input type="file" accept="image/*"></label>
       </div>
-      <div id="previewGrid" class="grid grid-cols-3 gap-2 min-h-[72px]">
-        <p id="emptyMsg" class="col-span-3 text-center text-xs text-slate-500 py-4">
-          앞면 정면 1장 + 뒷면 정면 1장은 필수, 모서리 접사는 선택
-        </p>
+    </section>
+    <section class="side" data-side="back">
+      <h2>뒷면</h2>
+      <button class="slot" type="button" disabled>사진을 넣어 주세요</button>
+      <div class="pick">
+        <label class="btn">촬영<input type="file" accept="image/*" capture="environment"></label>
+        <label class="btn">갤러리<input type="file" accept="image/*"></label>
       </div>
-    </div>
+    </section>
+  </div>
+  <p id="err" class="err" role="alert" hidden></p>
 
-    <!-- 분석 시작 버튼 -->
-    <button id="startAnalyzeBtn" type="button" disabled
-      class="w-full py-4 rounded-2xl bg-emerald-500 disabled:bg-slate-800 disabled:text-slate-500 text-slate-950 font-extrabold text-base shadow-xl transition active:scale-95 mt-auto">
-      최소 2장(앞·뒷면)을 등록해 주세요
-    </button>
-    <p id="errorBox" role="alert" class="hidden text-xs text-rose-300 bg-rose-500/10 border border-rose-500/30 rounded-xl p-3 leading-relaxed"></p>
-  </main>
-
-  <!-- 로딩 화면 -->
-  <section id="loadingView" class="hidden flex-1 flex flex-col items-center justify-center p-6 text-center gap-4">
-    <div class="w-12 h-12 border-4 border-amber-400 border-t-transparent rounded-full animate-spin"></div>
-    <div>
-      <h2 class="text-base font-bold text-white">Gemini Vision AI 정밀 분석 중...</h2>
-      <p class="text-xs text-slate-400 mt-1">카드 식별 · 센터링 · 모서리 백화 · 표면 확인</p>
-    </div>
+  <section id="result" class="label" aria-live="polite" hidden>
+    <p class="verdict" id="verdict"></p>
+    <table><tbody id="rows"></tbody></table>
+    <p class="note" id="note"></p>
   </section>
 
-  <!-- 결과 화면 -->
-  <section id="resultView" class="hidden flex-1 p-4 max-w-md mx-auto w-full flex flex-col gap-3 pb-10">
-    <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
-      <div class="flex items-center justify-between">
-        <span id="resBadge" class="text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300">검수 완료</span>
-        <span id="resCode" class="text-xs text-slate-400">-</span>
-      </div>
-      <h2 id="resName" class="text-lg font-extrabold text-white mt-2">카드명</h2>
-      <p id="resSub" class="text-xs text-slate-400">확장팩 · 언어</p>
-
-      <div class="mt-4 p-3 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-between">
-        <div>
-          <p class="text-[11px] text-slate-400">AI 예상 등급</p>
-          <p id="resGrade" class="text-base font-extrabold text-amber-400">-</p>
-        </div>
-        <div class="text-right">
-          <p class="text-[11px] text-slate-400">PSA 10 확률</p>
-          <p id="resProb" class="text-lg font-extrabold text-emerald-400">-</p>
-        </div>
-      </div>
-    </div>
-
-    <div id="retakeBox" class="hidden bg-sky-500/10 border border-sky-500/30 rounded-2xl p-4">
-      <p class="text-xs font-bold text-sky-300 mb-1">📷 추가로 찍으면 정확해져요</p>
-      <ul id="retakeList" class="text-xs text-slate-200 leading-relaxed list-disc pl-4"></ul>
-    </div>
-
-    <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 text-xs space-y-2">
-      <p class="font-bold text-sm text-white mb-1">🔍 세부 검수 리포트</p>
-      <div class="flex justify-between gap-4"><span class="text-slate-400 shrink-0">앞면 센터링</span><span id="resFrontCenter" class="font-semibold text-right">-</span></div>
-      <div class="flex justify-between gap-4"><span class="text-slate-400 shrink-0">뒷면 센터링</span><span id="resBackCenter" class="font-semibold text-right">-</span></div>
-      <div class="flex justify-between gap-4"><span class="text-slate-400 shrink-0">앞면 모서리</span><span id="resFrontCorner" class="font-semibold text-right">-</span></div>
-      <div class="flex justify-between gap-4"><span class="text-slate-400 shrink-0">뒷면 모서리</span><span id="resBackCorner" class="font-semibold text-right">-</span></div>
-      <div class="pt-2 border-t border-slate-800 text-slate-300" id="resSurface">-</div>
-    </div>
-
-    <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
-      <div>
-        <p class="text-sm font-bold text-white">💰 감정 손익 계산</p>
-        <p class="text-[11px] text-slate-400 mt-1 leading-relaxed">아래 버튼으로 최근 체결가를 확인해 입력하면 바로 계산됩니다. 한쪽만 입력해도 됩니다.</p>
-      </div>
-      <div class="grid grid-cols-2 gap-2">
-        <a id="linkKream" target="_blank" rel="noopener" class="text-center text-xs font-bold py-2.5 rounded-xl bg-slate-800 border border-slate-700">🇰🇷 KREAM 검색</a>
-        <a id="linkSnkr" target="_blank" rel="noopener" class="text-center text-xs font-bold py-2.5 rounded-xl bg-slate-800 border border-slate-700">🇯🇵 SNKRDUNK 검색</a>
-      </div>
-      <div class="grid grid-cols-2 gap-2 text-[11px] text-slate-400">
-        <label>KREAM 싱글 (원)<input id="kRaw" class="num mt-1" type="number" inputmode="numeric" min="0" /></label>
-        <label>KREAM PSA 10 (원)<input id="k10" class="num mt-1" type="number" inputmode="numeric" min="0" /></label>
-        <label>SNKRDUNK 싱글 (엔)<input id="sRaw" class="num mt-1" type="number" inputmode="numeric" min="0" /></label>
-        <label>SNKRDUNK PSA 10 (엔)<input id="s10" class="num mt-1" type="number" inputmode="numeric" min="0" /></label>
-      </div>
-      <div class="grid grid-cols-3 gap-2 text-[11px] text-slate-400">
-        <label>감정비 (원)<input id="cost" class="num mt-1" type="number" inputmode="numeric" min="0" value="35000" /></label>
-        <label>판매 수수료 %<input id="fee" class="num mt-1" type="number" inputmode="decimal" min="0" max="100" /></label>
-        <label>100엔 = 원<input id="fx" class="num mt-1" type="number" inputmode="decimal" min="0" /></label>
-      </div>
-      <label class="block text-[11px] text-slate-400">PSA 10 확률 <b id="probText" class="text-emerald-400">-</b> (AI 추정, 직접 조절 가능)
-        <input id="prob" type="range" min="0" max="100" class="w-full mt-1" />
-      </label>
-      <div id="profitOut" class="space-y-2"></div>
-      <p class="text-[11px] text-slate-500 leading-relaxed">PSA 10이 안 나오면 싱글 시세로 판다고 가정합니다. 배송비, 관세, 세금은 포함하지 않습니다.</p>
-    </div>
-
-    <p id="resModel" class="text-[11px] text-slate-500 text-center"></p>
-    <button onclick="location.reload()" class="w-full py-3.5 rounded-xl bg-slate-800 hover:bg-slate-700 font-bold text-sm text-white border border-slate-700">
-      🔄 다른 카드 새로 검수하기
-    </button>
+  <section class="kream">
+    <label for="name">KREAM 시세 확인</label>
+    <input id="name" type="text" placeholder="카드 이름 (예: 켈리몬 AR)" autocomplete="off" enterkeyhint="search">
+    <a id="kream" class="btn main" target="_blank" rel="noopener">KREAM에서 시세 보기</a>
   </section>
 
-  <script>
-    const $ = (id) => document.getElementById(id);
-    const MAX = 10;
-    const FRONT = "앞면 정면", BACK = "뒷면 정면";
-    const LABELS = [FRONT, BACK, "앞면 모서리", "뒷면 모서리", "표면/기타"];
-    let imageList = []; // { dataUrl, label }
+  <p class="fine">센터링만 측정합니다. 실제 등급은 모서리, 가장자리, 표면 상태에 따라 더 낮아질 수 있습니다. 테두리가 없는 카드는 측정할 수 없습니다. 사진은 휴대폰 밖으로 전송되지 않습니다.</p>
+</main>
 
-    // ---------- 사진 등록 ----------
-    function compressImage(file) {
-      return new Promise((resolve, reject) => {
-        const url = URL.createObjectURL(file);
-        const img = new Image();
-        img.onload = () => {
-          const scale = Math.min(1, 1024 / Math.max(img.width, img.height));
-          const canvas = document.createElement("canvas");
-          canvas.width = Math.round(img.width * scale);
-          canvas.height = Math.round(img.height * scale);
-          canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
-          URL.revokeObjectURL(url);
-          resolve(canvas.toDataURL("image/jpeg", 0.82));
-        };
-        img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("unreadable")); };
-        img.src = url;
-      });
+<div id="editor" role="dialog" aria-modal="true" aria-labelledby="edTitle" hidden>
+  <header><h2 id="edTitle"></h2><p id="edHelp"></p></header>
+  <div id="stage"><canvas id="cv"></canvas></div>
+  <footer>
+    <div id="live"></div>
+    <div class="nudge">
+      <button type="button" data-d="-1,0" aria-label="왼쪽으로 조금">←</button>
+      <button type="button" data-d="0,-1" aria-label="위로 조금">↑</button>
+      <button type="button" data-d="0,1" aria-label="아래로 조금">↓</button>
+      <button type="button" data-d="1,0" aria-label="오른쪽으로 조금">→</button>
+    </div>
+    <div class="go">
+      <button type="button" class="back" id="prev"></button>
+      <button type="button" class="main" id="next"></button>
+    </div>
+  </footer>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const CW = 756, CH = 1056;            // 펴진 카드 크기: 63x88mm, 1mm = 12px
+const data = { front: null, back: null }; // { src, corners, flat, lines }
+let ed = null;                        // { side, step, src, corners, flat, lines, sel }
+
+// ---------- 사진 읽기 ----------
+function loadPhoto(file) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file), img = new Image();
+    img.onload = () => {
+      const s = Math.min(1, 2400 / Math.max(img.width, img.height));
+      const c = document.createElement("canvas");
+      c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
+      c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url); resolve(c);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(); };
+    img.src = url;
+  });
+}
+
+// ---------- 카드 윤곽 자동 찾기 (실패하면 기본 위치) ----------
+function findCard(src) {
+  const W = src.width, H = src.height;
+  const h0 = Math.min(H * 0.8, W * 0.8 * 88 / 63), w0 = h0 * 63 / 88;
+  const x0 = (W - w0) / 2, y0 = (H - h0) / 2;
+  // 못 찾으면 found = false: 네 점을 모두 직접 맞춰야 다음으로 넘어감
+  const basic = [[x0, y0], [x0 + w0, y0], [x0 + w0, y0 + h0], [x0, y0 + h0]];
+
+  const s = Math.min(1, 700 / Math.max(W, H)), w = Math.round(W * s), h = Math.round(H * s);
+  const c = document.createElement("canvas"); c.width = w; c.height = h;
+  const g = c.getContext("2d", { willReadFrequently: true });
+  g.drawImage(src, 0, 0, w, h);
+  const px = g.getImageData(0, 0, w, h).data;
+
+  const edge = [[], [], []];
+  for (let y = 0; y < h; y += 2) for (let x = 0; x < w; x += 2)
+    if (x < w * .03 || y < h * .03 || x > w * .97 || y > h * .97)
+      for (let k = 0; k < 3; k++) edge[k].push(px[(y * w + x) * 4 + k]);
+  const bg = edge.map((a) => a.sort((p, q) => p - q)[a.length >> 1]);
+  const mask = new Uint8Array(w * h);
+  for (let i = 0; i < w * h; i++)
+    if (Math.hypot(px[i * 4] - bg[0], px[i * 4 + 1] - bg[1], px[i * 4 + 2] - bg[2]) > 48) mask[i] = 1;
+
+  // 가장 큰 덩어리만 남기기
+  let best = [], stack = [];
+  for (let i = 0; i < w * h; i++) if (mask[i] === 1) {
+    const blob = []; stack.push(i); mask[i] = 2;
+    while (stack.length) {
+      const p = stack.pop(), x = p % w; blob.push(p);
+      for (const q of [x > 0 ? p - 1 : -1, x < w - 1 ? p + 1 : -1, p - w, p + w])
+        if (q >= 0 && q < w * h && mask[q] === 1) { mask[q] = 2; stack.push(q); }
     }
+    if (blob.length > best.length) best = blob;
+  }
+  if (best.length < w * h * .1) return { corners: basic, found: false };
+  mask.fill(0); best.forEach((p) => { mask[p] = 1; });
 
-    function nextLabel() {
-      const has = (l) => imageList.some((x) => x.label === l);
-      return !has(FRONT) ? FRONT : !has(BACK) ? BACK : "뒷면 모서리";
+  const ext = (f) => best.reduce((m, p) => { const v = f(p % w, (p / w) | 0); return v > m[0] ? [v, p] : m; }, [-1e9, 0])[1];
+  const rough = [ext((x, y) => -x - y), ext((x, y) => x - y), ext((x, y) => x + y), ext((x, y) => y - x)].map((p) => [p % w, (p / w) | 0]);
+
+  // 각 변을 직선으로 맞춘 뒤 교점을 꼭짓점으로
+  const lines = rough.map((a, i) => {
+    const b = rough[(i + 1) % 4], len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    const nx = -(b[1] - a[1]) / len, ny = (b[0] - a[0]) / len; // 안쪽 방향
+    let pts = [];
+    for (let t = .15; t <= .85; t += .01) for (let d = -14; d < 18; d++) {
+      const x = Math.round(a[0] + (b[0] - a[0]) * t + nx * d), y = Math.round(a[1] + (b[1] - a[1]) * t + ny * d);
+      if (x >= 0 && y >= 0 && x < w && y < h && mask[y * w + x]) { pts.push([x + .5 - nx * .5, y + .5 - ny * .5]); break; } // 픽셀 중심에서 바깥 가장자리로 보정
     }
-
-    async function handleFiles(input) {
-      const files = [...input.files];
-      input.value = ""; // 같은 사진을 다시 골라도 동작하도록 초기화
-      showError("");
-      let failed = 0, skipped = 0;
-      for (const file of files) {
-        if (imageList.length >= MAX) { skipped++; continue; }
-        try {
-          const dataUrl = await compressImage(file);
-          imageList.push({ dataUrl, label: nextLabel() });
-        } catch { failed++; }
-      }
-      renderPreviews();
-      const msg = [];
-      if (failed) msg.push(`${failed}장은 읽을 수 없는 형식입니다. 카메라 설정에서 HEIF 저장을 끄고 JPG로 찍어 주세요.`);
-      if (skipped) msg.push(`최대 ${MAX}장까지라 ${skipped}장은 제외했습니다.`);
-      if (msg.length) showError(msg.join(" "));
+    let L = null;
+    for (let r = 0; r < 3 && pts.length > 8; r++) {
+      const mx = pts.reduce((q, p) => q + p[0], 0) / pts.length, my = pts.reduce((q, p) => q + p[1], 0) / pts.length;
+      let xx = 0, yy = 0, xy = 0;
+      pts.forEach(([x, y]) => { xx += (x - mx) ** 2; yy += (y - my) ** 2; xy += (x - mx) * (y - my); });
+      const th = Math.atan2(2 * xy, xx - yy) / 2;
+      L = [mx, my, Math.cos(th), Math.sin(th)];
+      pts = pts.filter(([x, y]) => Math.abs((x - mx) * L[3] - (y - my) * L[2]) < 2.5);
     }
+    return L;
+  });
+  if (lines.some((l) => !l)) return { corners: basic, found: false };
+  let out = [0, 1, 2, 3].map((i) => {
+    const p = lines[(i + 3) % 4], q = lines[i], den = p[2] * q[3] - p[3] * q[2];
+    const t = ((q[0] - p[0]) * q[3] - (q[1] - p[1]) * q[2]) / den;
+    return [(p[0] + p[2] * t) / s, (p[1] + p[3] * t) / s];
+  });
+  const side = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+  let ratio = side(out[0], out[1]) / side(out[1], out[2]);
+  if (ratio > 1) { out = [out[1], out[2], out[3], out[0]]; ratio = 1 / ratio; } // 가로로 찍힌 카드
+  const ok = ratio > .6 && ratio < .85 && out.every(([x, y]) => x > -W * .05 && y > -H * .05 && x < W * 1.05 && y < H * 1.05);
+  return ok ? { corners: out.map(([x, y]) => [Math.min(W, Math.max(0, x)), Math.min(H, Math.max(0, y))]), found: true }
+    : { corners: basic, found: false };
+}
 
-    function renderPreviews() {
-      const grid = $("previewGrid");
-      grid.querySelectorAll(".shot").forEach((el) => el.remove());
-      imageList.forEach((item, i) => {
-        const box = document.createElement("div");
-        box.className = "shot relative";
-        const img = document.createElement("img");
-        img.src = item.dataUrl;
-        img.alt = item.label;
-        img.className = "w-full h-28 object-cover rounded-lg border border-slate-700";
-        const del = document.createElement("button");
-        del.type = "button";
-        del.textContent = "✕";
-        del.setAttribute("aria-label", `${i + 1}번 사진 삭제`);
-        del.className = "absolute top-1 right-1 w-7 h-7 rounded-full bg-black/70 text-white text-xs";
-        del.onclick = () => { imageList.splice(i, 1); renderPreviews(); };
-        const sel = document.createElement("select");
-        sel.setAttribute("aria-label", `${i + 1}번 사진 종류`);
-        sel.className = "w-full mt-1 bg-slate-950 border border-slate-700 rounded-lg text-[11px] text-white py-1.5 px-1";
-        LABELS.forEach((l) => sel.add(new Option(l, l, false, l === item.label)));
-        sel.onchange = () => { item.label = sel.value; renderPreviews(); };
-        box.append(img, del, sel);
-        grid.append(box);
-      });
-
-      const n = imageList.length;
-      const hasFront = imageList.some((x) => x.label === FRONT);
-      const hasBack = imageList.some((x) => x.label === BACK);
-      $("emptyMsg").classList.toggle("hidden", n > 0);
-      $("clearAllBtn").classList.toggle("hidden", n === 0);
-      $("photoCountBadge").textContent = `${n} / ${MAX}장 준비됨`;
-      const btn = $("startAnalyzeBtn");
-      btn.disabled = !(hasFront && hasBack);
-      btn.textContent = !btn.disabled ? `🔍 ${n}장으로 AI 분석 시작`
-        : n === 0 ? "최소 2장(앞·뒷면)을 등록해 주세요"
-        : !hasFront ? "앞면 정면 사진이 필요합니다" : "뒷면 정면 사진이 필요합니다";
+// ---------- 기울어진 카드 펴기 ----------
+function flatten(src, c) {
+  const from = [[0, 0], [CW, 0], [CW, CH], [0, CH]], m = [];
+  from.forEach(([x, y], i) => {
+    const [u, v] = c[i];
+    m.push([x, y, 1, 0, 0, 0, -u * x, -u * y, u], [0, 0, 0, x, y, 1, -v * x, -v * y, v]);
+  });
+  for (let i = 0; i < 8; i++) {
+    let p = i;
+    for (let r = i + 1; r < 8; r++) if (Math.abs(m[r][i]) > Math.abs(m[p][i])) p = r;
+    [m[i], m[p]] = [m[p], m[i]];
+    for (let r = 0; r < 8; r++) if (r !== i) {
+      const f = m[r][i] / m[i][i];
+      for (let k = i; k < 9; k++) m[r][k] -= f * m[i][k];
     }
+  }
+  const q = m.map((r, i) => r[8] / r[i]);
+  const W = src.width, H = src.height, S = src.getContext("2d").getImageData(0, 0, W, H).data;
+  const out = document.createElement("canvas"); out.width = CW; out.height = CH;
+  const g = out.getContext("2d"), D = g.createImageData(CW, CH);
+  for (let y = 0, o = 0; y < CH; y++) for (let x = 0; x < CW; x++, o += 4) {
+    const z = q[6] * x + q[7] * y + 1;
+    const u = Math.min(W - 1.001, Math.max(0, (q[0] * x + q[1] * y + q[2]) / z));
+    const v = Math.min(H - 1.001, Math.max(0, (q[3] * x + q[4] * y + q[5]) / z));
+    const a = u | 0, b = v | 0, fx = u - a, fy = v - b, i = (b * W + a) * 4, j = i + W * 4;
+    for (let k = 0; k < 3; k++)
+      D.data[o + k] = (S[i + k] * (1 - fx) + S[i + 4 + k] * fx) * (1 - fy) + (S[j + k] * (1 - fx) + S[j + 4 + k] * fx) * fy;
+    D.data[o + 3] = 255;
+  }
+  g.putImageData(D, 0, 0);
+  return out;
+}
 
-    function showError(msg) {
-      $("errorBox").textContent = msg;
-      $("errorBox").classList.toggle("hidden", !msg);
-    }
-
-    function showView(id) {
-      ["mainView", "loadingView", "resultView"].forEach((v) => $(v).classList.toggle("hidden", v !== id));
-      window.scrollTo(0, 0);
-    }
-
-    // ---------- 분석 요청 ----------
-    async function analyze() {
-      showError("");
-      showView("loadingView");
-      const ctrl = new AbortController();
-      const timer = setTimeout(() => ctrl.abort(), 120000);
-      try {
-        const res = await fetch("/api/analyze", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            images: imageList.map((x) => ({ label: x.label, data: x.dataUrl.split(",")[1] }))
-          }),
-          signal: ctrl.signal
-        });
-        const text = await res.text();
-        let data;
-        try { data = JSON.parse(text); } catch { throw new Error(`서버 응답을 읽지 못했습니다 (HTTP ${res.status}).`); }
-        if (!res.ok || data.error) throw new Error(data.error || `서버 오류 (HTTP ${res.status})`);
-        renderResult(data);
-        showView("resultView");
-      } catch (err) {
-        showView("mainView"); // 등록한 사진은 그대로 남아 있음
-        showError(err.name === "AbortError" ? "2분 안에 응답이 없었습니다. 다시 시도해 주세요."
-          : err instanceof TypeError ? "네트워크 연결을 확인하고 다시 시도해 주세요." : err.message);
-        $("errorBox").scrollIntoView({ block: "center" });
-      } finally {
-        clearTimeout(timer);
-      }
-    }
-
-    // ---------- 결과 표시 ----------
-    function renderResult(d) {
-      const set = (id, v) => { $(id).textContent = v || "-"; };
-      const center = (lr, tb, ok) => {
-        const s = [lr && `좌우 ${lr}`, tb && `상하 ${tb}`].filter(Boolean).join(" · ");
-        return s ? s + (ok === null ? "" : ok ? " ✅" : " ⚠️ 기준 초과") : "측정 불가";
-      };
-      set("resBadge", d.id_confidence ? `카드 식별 신뢰도 ${d.id_confidence}` : "검수 완료");
-      set("resCode", d.card_code);
-      set("resName", d.card_name || "카드명을 읽지 못했습니다");
-      set("resSub", [d.set_name, d.language].filter(Boolean).join(" · "));
-      set("resGrade", d.predicted_grade);
-      set("resProb", d.psa10_prob === null ? "-" : `${d.psa10_prob}%`);
-      set("resFrontCenter", center(d.front_lr, d.front_tb, d.front_ok));
-      set("resBackCenter", center(d.back_lr, d.back_tb, d.back_ok));
-      set("resFrontCorner", d.front_corners);
-      set("resBackCorner", d.back_corners);
-      set("resSurface", [d.surface_comment, d.summary].filter(Boolean).join(" "));
-      $("resModel").textContent = `사진 기반 AI 추정이며 실제 PSA 결과와 다를 수 있습니다 · ${d.model}`;
-
-      $("retakeList").replaceChildren(...(d.retake || []).map((t) => {
-        const li = document.createElement("li");
-        li.textContent = t;
-        return li;
-      }));
-      $("retakeBox").classList.toggle("hidden", !(d.retake || []).length);
-
-      const ko = d.card_name || d.card_code || "포켓몬 카드";
-      const ja = [d.card_name_ja || d.card_name, d.card_code].filter(Boolean).join(" ") || "ポケモンカード";
-      $("linkKream").href = "https://kream.co.kr/search?keyword=" + encodeURIComponent(ko);
-      $("linkSnkr").href = "https://www.google.com/search?q=" + encodeURIComponent("site:snkrdunk.com " + ja);
-      $("prob").value = d.psa10_prob ?? 50;
-      calcProfit();
-    }
-
-    // ---------- 손익 계산 ----------
-    const won = (n) => `${n < 0 ? "-" : ""}${Math.abs(Math.round(n)).toLocaleString("ko-KR")}원`;
-    const val = (id) => ($(id).value === "" ? null : Number($(id).value));
-
-    function calcProfit() {
-      const p = Number($("prob").value) / 100;
-      $("probText").textContent = `${$("prob").value}%`;
-      const keep = 1 - (val("fee") || 0) / 100;
-      const cost = val("cost") || 0;
-      const out = $("profitOut");
-      out.replaceChildren();
-
-      const row = (title, raw, g10) => {
-        const asIs = raw * keep;                                // 그냥 팔 때
-        const graded = (p * g10 + (1 - p) * raw) * keep - cost; // 감정 보낼 때 기대값
-        const diff = graded - asIs;
-        const gap = (g10 - raw) * keep;
-        const need = gap > 0 ? (cost / gap) * 100 : Infinity;   // 본전 확률
-        const box = document.createElement("div");
-        box.className = "rounded-xl bg-slate-950 border border-slate-800 p-3 text-xs space-y-1";
-        [
-          [`${title}: 그냥 팔면`, won(asIs)],
-          ["감정 후 기대값", won(graded)],
-          ["감정으로 늘어나는 금액", (diff > 0 ? "+" : "") + won(diff), diff > 0 ? "text-emerald-400" : "text-rose-400"],
-          ["본전이 되는 PSA 10 확률", need > 100 ? "불가능" : `${Math.ceil(need)}% 이상`]
-        ].forEach(([k, v, c]) => {
-          const line = document.createElement("div");
-          line.className = "flex justify-between gap-3";
-          const a = document.createElement("span"), b = document.createElement("b");
-          a.className = "text-slate-400"; a.textContent = k;
-          b.className = c || "text-white"; b.textContent = v;
-          line.append(a, b);
-          box.append(line);
-        });
-        out.append(box);
-      };
-
-      const k = [val("kRaw"), val("k10")], s = [val("sRaw"), val("s10")], fx = val("fx");
-      if (k[0] !== null && k[1] !== null) row("KREAM", k[0], k[1]);
-      if (s[0] !== null && s[1] !== null) {
-        if (fx) row("SNKRDUNK", (s[0] * fx) / 100, (s[1] * fx) / 100);
-        else {
-          const m = document.createElement("p");
-          m.className = "text-xs text-amber-300";
-          m.textContent = "SNKRDUNK 계산에는 환율(100엔 = 원)이 필요합니다.";
-          out.append(m);
-        }
+// ---------- 안쪽 테두리 시작 위치 추정 [왼, 위, 오, 아래] ----------
+function findFrame(flat) {
+  const P = flat.getContext("2d").getImageData(0, 0, CW, CH).data;
+  const at = (x, y) => { const i = (y * CW + x) * 4; return [P[i], P[i + 1], P[i + 2]]; };
+  const scan = (get, long) => {
+    const hits = [];
+    for (let t = Math.round(long * .25); t < long * .75; t += 6) {
+      const base = [0, 0, 0];
+      for (let d = 12; d < 20; d++) get(d, t).forEach((v, k) => { base[k] += v / 8; });
+      for (let d = 20; d < 100; d++) {
+        const diff = (e) => { const c = get(e, t); return Math.hypot(c[0] - base[0], c[1] - base[1], c[2] - base[2]); };
+        if (diff(d) > 45 && diff(d + 2) > 45) { hits.push(d); break; }
       }
     }
+    hits.sort((a, b) => a - b);
+    return hits.length > 20 ? hits[hits.length >> 1] : 38;
+  };
+  return [
+    scan((d, t) => at(d, t), CH), scan((d, t) => at(t, d), CW),
+    CW - scan((d, t) => at(CW - 1 - d, t), CH), CH - scan((d, t) => at(t, CH - 1 - d), CW)
+  ];
+}
 
-    // 감정비·수수료·환율은 이 브라우저에 기억
-    ["cost", "fee", "fx"].forEach((id) => {
-      try { const v = localStorage.getItem("pg_" + id); if (v !== null) $(id).value = v; } catch {}
-      $(id).addEventListener("input", () => { try { localStorage.setItem("pg_" + id, $(id).value); } catch {} });
-    });
-    ["kRaw", "k10", "sRaw", "s10", "cost", "fee", "fx", "prob"].forEach((id) => $(id).addEventListener("input", calcProfit));
+// ---------- 비율과 기준 ----------
+const ratio = (a, b) => (a + b > 0 ? (a / (a + b)) * 100 : 50);
+const measure = (l) => ({ lr: ratio(l[0], CW - l[2]), tb: ratio(l[1], CH - l[3]) });
+const show = (r) => `${Math.round(r)}:${100 - Math.round(r)}`;
+const wide = (r) => Math.max(r, 100 - r);
+const FRONT = [[55, 10], [60, 9], [65, 8], [70, 7], [80, 6]], BACK = [[75, 10], [90, 9]];
 
-    $("nativeCamInput").addEventListener("change", (e) => handleFiles(e.target));
-    $("galleryInput").addEventListener("change", (e) => handleFiles(e.target));
-    $("clearAllBtn").addEventListener("click", () => { imageList = []; showError(""); renderPreviews(); });
-    $("startAnalyzeBtn").addEventListener("click", analyze);
-    renderPreviews();
-  </script>
+function renderResult() {
+  const rows = $("rows"); rows.replaceChildren();
+  let grade = 10, near = false, n = 0;
+  for (const [side, name, table] of [["front", "앞면", FRONT], ["back", "뒷면", BACK]]) {
+    const d = data[side]; if (!d) continue;
+    n++;
+    const m = measure(d.lines);
+    for (const [label, r] of [["좌우", m.lr], ["상하", m.tb]]) {
+      const tr = document.createElement("tr"), th = document.createElement("th"), td = document.createElement("td");
+      th.scope = "row"; th.textContent = `${name} ${label}`; td.textContent = show(r);
+      const w = Math.round(wide(r));
+      if (w > table[0][0]) td.className = "over";
+      if (Math.abs(wide(r) - table[0][0]) < 3) near = true;
+      const hit = table.find(([lim]) => w <= lim);
+      grade = Math.min(grade, hit ? hit[1] : table === BACK ? 8 : 5);
+      tr.append(th, td); rows.append(tr);
+    }
+  }
+  $("result").hidden = !n;
+  if (!n) return;
+  $("verdict").textContent = grade === 10 ? "센터링은 PSA 10 기준 안입니다"
+    : grade <= 5 ? "센터링이 PSA 6 기준도 넘습니다"
+    : `센터링만 보면 최대 PSA ${grade}입니다`;
+  $("note").textContent = (near ? "기준선에 가까워 선 위치에 따라 결과가 바뀔 수 있습니다. 한 번 더 재 보세요. " : "")
+    + (n === 1 ? `${data.front ? "뒷면" : "앞면"}도 재면 더 정확합니다. ` : "")
+    + "PSA 10 기준은 앞면 55:45, 뒷면 75:25 이내입니다.";
+}
+
+function renderSlot(side) {
+  const slot = document.querySelector(`[data-side=${side}] .slot`), d = data[side];
+  const c = document.createElement("canvas"); c.width = CW; c.height = CH;
+  const g = c.getContext("2d"); g.drawImage(d.flat, 0, 0);
+  drawFrame(g, d.lines, 5, -1);
+  slot.replaceChildren(c); slot.disabled = false; slot.classList.add("done");
+  slot.setAttribute("aria-label", "선 위치 다시 맞추기");
+}
+
+function drawFrame(g, l, width, sel) {
+  [[l[0], 0, l[0], CH], [0, l[1], CW, l[1]], [l[2], 0, l[2], CH], [0, l[3], CW, l[3]]].forEach((p, i) => {
+    g.strokeStyle = i === sel ? "#f5d64e" : "#ff6b57"; g.lineWidth = width;
+    g.beginPath(); g.moveTo(p[0], p[1]); g.lineTo(p[2], p[3]); g.stroke();
+  });
+}
+
+// ---------- 편집 화면 ----------
+const cv = $("cv"), ctx = cv.getContext("2d");
+let view = { s: 1, x: 0, y: 0 }, drag = null;
+
+function openEditor(side, src, old) {
+  const auto = old ? null : findCard(src);
+  ed = { side, src, step: 1, todo: new Set(auto && !auto.found ? [0, 1, 2, 3] : []), corners: old ? old.corners.map((p) => [...p]) : auto.corners, flat: old?.flat, lines: old ? [...old.lines] : null, sel: 0, dirty: !old };
+  $("home").inert = true; $("editor").hidden = false; document.body.style.overflow = "hidden";
+  history.pushState({ ed: 1 }, "");
+  setStep(old ? 2 : 1);
+}
+function closeEditor() {
+  ed = null; drag = null;
+  $("home").inert = false; $("editor").hidden = true; document.body.style.overflow = "";
+}
+addEventListener("popstate", () => { if (ed) closeEditor(); });
+
+function setStep(n) {
+  if (n === 2 && ed.dirty) { ed.flat = flatten(ed.src, ed.corners); ed.lines = findFrame(ed.flat); ed.dirty = false; }
+  ed.step = n; ed.sel = 0;
+  $("edTitle").textContent = n === 1 ? "카드 바깥 모서리 맞추기" : "안쪽 테두리 선 맞추기";
+  $("edHelp").textContent = n === 1 ? (ed.todo.size ? "카드를 자동으로 찾지 못했습니다. " : "") + "점 4개를 카드 꼭짓점에 맞추세요. 모서리가 둥글면 두 변이 만나는 자리에 둡니다."
+    : "빨간 선 4개를 여백과 그림이 만나는 경계에 맞추세요.";
+  $("prev").textContent = n === 1 ? "취소" : "이전"; $("next").textContent = n === 1 ? "다음" : "측정 완료";
+  draw();
+}
+
+function draw() {
+  if (!ed) return;
+  const box = $("stage").getBoundingClientRect(), dpr = Math.min(3, devicePixelRatio || 1);
+  cv.width = box.width * dpr; cv.height = box.height * dpr;
+  const im = ed.step === 1 ? ed.src : ed.flat, pad = 18;
+  view.s = Math.min((box.width - pad * 2) / im.width, (box.height - pad * 2) / im.height);
+  view.x = (box.width - im.width * view.s) / 2; view.y = (box.height - im.height * view.s) / 2;
+  const scene = (g, k) => { // k: 이미지 1px이 화면에서 차지하는 크기
+    g.drawImage(im, 0, 0);
+    if (ed.step === 1) {
+      g.strokeStyle = "#ff6b57"; g.lineWidth = 1.5 / k; g.beginPath();
+      ed.corners.forEach((p, i) => (i ? g.lineTo(...p) : g.moveTo(...p))); g.closePath(); g.stroke();
+    } else drawFrame(g, ed.lines, 1.5 / k, ed.sel);
+  };
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.save(); ctx.translate(view.x, view.y); ctx.scale(view.s, view.s); scene(ctx, view.s); ctx.restore();
+  handles().forEach((p, i) => {
+    ctx.beginPath(); ctx.arc(p[0], p[1], 13, 0, 7); ctx.lineWidth = 3;
+    ctx.fillStyle = "rgba(15,51,45,.35)"; ctx.fill();
+    ctx.strokeStyle = i === ed.sel ? "#f5d64e" : "#fff"; ctx.stroke();
+  });
+  if (drag) loupe(scene, box);
+  if (ed.step === 2) { const m = measure(ed.lines); $("live").textContent = `좌우 ${show(m.lr)}   상하 ${show(m.tb)}`; }
+  else $("live").textContent = ed.todo.size ? `맞출 점 ${ed.todo.size}개 남음` : "";
+  $("next").disabled = ed.step === 1 && ed.todo.size > 0;
+}
+
+function handles() {
+  const t = ([x, y]) => [x * view.s + view.x, y * view.s + view.y];
+  if (ed.step === 1) return ed.corners.map(t);
+  const l = ed.lines;
+  return [[l[0], CH / 2], [CW / 2, l[1]], [l[2], CH / 2], [CW / 2, l[3]]].map(t);
+}
+
+function loupe(scene, box) {
+  const h = handles()[ed.sel], R = 62, k = Math.max(view.s * 4, ed.step === 1 ? 1.2 : 1.6);
+  const cx = h[0] < box.width / 2 ? box.width - R - 10 : R + 10, cy = h[1] < box.height / 2 ? box.height - R - 10 : R + 10;
+  const ix = (h[0] - view.x) / view.s, iy = (h[1] - view.y) / view.s;
+  ctx.save(); ctx.beginPath(); ctx.arc(cx, cy, R, 0, 7); ctx.fillStyle = "#0f332d"; ctx.fill(); ctx.clip();
+  ctx.translate(cx, cy); ctx.scale(k, k); ctx.translate(-ix, -iy); scene(ctx, k); ctx.restore();
+  ctx.beginPath(); ctx.arc(cx, cy, R, 0, 7); ctx.strokeStyle = "#f5d64e"; ctx.lineWidth = 3; ctx.stroke();
+}
+
+function move(dx, dy) { // 이미지 px 단위
+  const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), i = ed.sel;
+  if (ed.step === 1) {
+    const p = ed.corners[i];
+    p[0] = clamp(p[0] + dx, 0, ed.src.width); p[1] = clamp(p[1] + dy, 0, ed.src.height); ed.dirty = true; ed.todo.delete(i);
+  } else {
+    const max = i % 2 ? CH : CW, d = i % 2 ? dy : dx;
+    ed.lines[i] = i < 2 ? clamp(ed.lines[i] + d, 0, max * .4) : clamp(ed.lines[i] + d, max * .6, max);
+  }
+  draw();
+}
+
+cv.addEventListener("pointerdown", (e) => {
+  if (!ed || drag) return;
+  const r = cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+  const ds = ed.step === 1 ? handles().map((p) => Math.hypot(p[0] - x, p[1] - y))
+    : handles().map((p, i) => Math.abs(i % 2 ? p[1] - y : p[0] - x)); // 선은 어디를 잡아도 됨
+  ed.sel = ds.indexOf(Math.min(...ds));
+  drag = { id: e.pointerId, x: e.clientX, y: e.clientY };
+  cv.setPointerCapture(e.pointerId); draw();
+});
+cv.addEventListener("pointermove", (e) => {
+  if (!drag || e.pointerId !== drag.id) return;
+  const k = .6 / view.s; // 손가락보다 조금 느리게 움직여 세밀하게 조절
+  const dx = (e.clientX - drag.x) * k, dy = (e.clientY - drag.y) * k;
+  drag.x = e.clientX; drag.y = e.clientY; move(dx, dy);
+});
+["pointerup", "pointercancel"].forEach((t) => cv.addEventListener(t, (e) => { if (drag?.id === e.pointerId) { drag = null; draw(); } }));
+document.querySelectorAll(".nudge button").forEach((b) => b.addEventListener("click", () => {
+  const [x, y] = b.dataset.d.split(",").map(Number); move(x, y);
+}));
+$("prev").addEventListener("click", () => (ed.step === 1 ? history.back() : setStep(1)));
+$("next").addEventListener("click", () => {
+  if (ed.step === 1) return setStep(2);
+  const { side, src, corners, flat, lines } = ed;
+  data[side] = { src, corners, flat, lines };
+  renderSlot(side); renderResult(); history.back();
+});
+addEventListener("resize", draw);
+
+// ---------- 첫 화면 ----------
+document.querySelectorAll(".side").forEach((sec) => {
+  const side = sec.dataset.side;
+  sec.querySelectorAll("input").forEach((inp) => inp.addEventListener("change", async () => {
+    const file = inp.files[0]; inp.value = ""; if (!file) return;
+    $("err").hidden = true;
+    try { openEditor(side, await loadPhoto(file)); }
+    catch { $("err").textContent = "이 사진은 열 수 없습니다. 카메라 설정에서 HEIF 저장을 끄고 JPG로 다시 찍어 주세요."; $("err").hidden = false; }
+  }));
+  sec.querySelector(".slot").addEventListener("click", () => { if (data[side]) openEditor(side, data[side].src, data[side]); });
+});
+const setKream = () => {
+  const q = $("name").value.trim();
+  $("kream").href = q ? "https://kream.co.kr/search?keyword=" + encodeURIComponent(q) : "https://kream.co.kr/";
+};
+$("name").addEventListener("input", setKream);
+$("name").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.isComposing) $("kream").click(); });
+setKream();
+</script>
 </body>
 </html>
 <!-- 파일 끝: 이 줄이 보이면 잘리지 않은 것입니다 -->
