@@ -2,7 +2,6 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
 
-    // 1. 카드 분석 API 요청 처리 (/api/analyze)
     if (url.pathname === "/api/analyze" && request.method === "POST") {
       try {
         const body = await request.json();
@@ -10,14 +9,14 @@ export default {
 
         if (!env.GEMINI_API_KEY) {
           return new Response(
-            JSON.stringify({ error: "Cloudflare 환경변수에 GEMINI_API_KEY가 등록되지 않았습니다." }),
+            JSON.stringify({ error: "Cloudflare에 GEMINI_API_KEY가 등록되지 않았습니다." }),
             { status: 500, headers: { "Content-Type": "application/json" } }
           );
         }
 
         const prompt = `당신은 15년 경력의 포켓몬 TCG 그레이딩 사전 검수관이자 시세 애널리스트입니다.
-업로드된 포켓몬 카드 10장(1:앞면정면, 2:뒷면정면, 3~6:앞면 4모서리 접사, 7~10:뒷면 4모서리 접사)을 정밀 분석하세요.
-카드 일러스트와 하단 세트코드·번호·언어를 식별하고, 2026년 12월 기준 한국 KREAM과 일본 SNKRDUNK의 싱글카드(A급) 및 PSA 10 최근 시세를 반영하여 반드시 아래 JSON 형식으로만 응답하세요.
+업로드된 포켓몬 카드 사진들을 정밀 분석하세요.
+카드 일러스트와 하단 세트코드·번호·언어를 식별하고, 2026년 12월 기준 한국 KREAM과 일본 SNKRDUNK의 싱글카드(A급) 및 PSA 10 최근 시세를 반영하여 반드시 순수 JSON 객체만 출력하세요. 마크다운 기호(\`\`\`)는 절대 넣지 마세요.
 
 {
   "card_name": "카드 한글명 (예: 개굴닌자 ex SAR)",
@@ -60,10 +59,23 @@ export default {
         );
 
         const apiJson = await apiRes.json();
-        const rawText = apiJson.candidates?.[0]?.content?.parts?.[0]?.text;
-        if (!rawText) throw new Error("AI 응답 생성 실패");
+        if (!apiRes.ok) {
+          throw new Error(apiJson.error?.message || `Gemini API 오류 (${apiRes.status})`);
+        }
 
-        return new Response(rawText, {
+        let rawText = apiJson.candidates?.[0]?.content?.parts?.[0]?.text || "";
+        rawText = rawText.replace(/```json/gi, "").replace(/```/g, "").trim();
+
+        const startIdx = rawText.indexOf("{");
+        const endIdx = rawText.lastIndexOf("}");
+        if (startIdx === -1 || endIdx === -1) {
+          throw new Error("AI가 올바른 JSON 형식을 반환하지 않았습니다: " + rawText.slice(0, 80));
+        }
+
+        const cleanJson = rawText.slice(startIdx, endIdx + 1);
+        JSON.parse(cleanJson);
+
+        return new Response(cleanJson, {
           headers: { "Content-Type": "application/json" }
         });
       } catch (err) {
@@ -74,7 +86,6 @@ export default {
       }
     }
 
-    // 2. 그 외 모든 요청은 index.html 정적 화면 반환
     return env.ASSETS.fetch(request);
   }
 };
